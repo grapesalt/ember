@@ -1,0 +1,73 @@
+use rusqlite::Connection;
+
+use crate::{Error, Result};
+
+/// The version of [`SCHEMA`]. After a release, a schema change must raise this
+/// and teach [`apply`] to upgrade existing databases.
+const SCHEMA_VERSION: i64 = 1;
+
+/// Instants are in microseconds since the Unix epoch. A to-do's due date and
+/// time are local, as ISO 8601 text.
+const SCHEMA: &str = "
+CREATE TABLE todo (
+    todo_id      BLOB PRIMARY KEY,
+    todo_title   TEXT NOT NULL,
+    todo_desc    TEXT,
+    created_at   INTEGER NOT NULL,
+    due_date     TEXT,
+    due_time     TEXT,
+    -- The due date and time last chosen, before any deferral.
+    chosen_date  TEXT,
+    chosen_time  TEXT,
+    priority     INTEGER NOT NULL CHECK (priority IN (0, 1, 2)),
+    deferred     INTEGER NOT NULL CHECK (deferred >= 0),
+    completed_at INTEGER,
+    revision     INTEGER NOT NULL CHECK (revision >= 0),
+    updated_at   INTEGER NOT NULL,
+    CHECK (due_time IS NULL OR due_date IS NOT NULL)
+);
+
+CREATE TABLE task (
+    task_id    BLOB PRIMARY KEY,
+    task_title TEXT NOT NULL,
+    task_desc  TEXT,
+    start_time INTEGER NOT NULL,
+    end_time   INTEGER CHECK (end_time >= start_time),
+    todo_id    BLOB REFERENCES todo (todo_id) ON DELETE SET NULL,
+    -- 0 is tracked, 1 manual and 2 away.
+    kind       INTEGER NOT NULL CHECK (kind IN (0, 1, 2)),
+    revision   INTEGER NOT NULL CHECK (revision >= 0),
+    updated_at INTEGER NOT NULL,
+    -- Only a tracked task can be running.
+    CHECK (end_time IS NOT NULL OR kind = 0)
+);
+
+CREATE UNIQUE INDEX task_running ON task ((end_time IS NULL))
+    WHERE end_time IS NULL;
+CREATE INDEX task_todo ON task (todo_id);
+
+-- A single row of values the core needs across restarts.
+CREATE TABLE state (
+    id             INTEGER PRIMARY KEY CHECK (id = 0),
+    heartbeat      INTEGER,
+    suspended_task BLOB
+);
+INSERT INTO state (id) VALUES (0);
+";
+
+/// Creates the schema in a new database, and refuses an unknown version.
+pub(super) fn apply(connection: &Connection) -> Result<()> {
+    let transaction = connection.unchecked_transaction()?;
+    let found =
+        transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    match found {
+        0 => {
+            transaction.execute_batch(SCHEMA)?;
+            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        }
+        SCHEMA_VERSION => {}
+        _ => return Err(Error::UnsupportedDatabase(found)),
+    }
+    transaction.commit()?;
+    Ok(())
+}

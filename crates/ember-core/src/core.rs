@@ -1,0 +1,181 @@
+//! [`Core`] itself, and the application life cycle it handles.
+//!
+//! This covers opening the database, which only one `Core` can hold at a time,
+//! and keeping tracked time accurate through sleep, crashes and restarts. The
+//! application sends heartbeats while it runs, so a gap in them shows when work
+//! on the running task stopped.
+
+use std::ffi::OsString;
+use std::fs::{File, TryLockError};
+use std::path::Path;
+
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+
+use crate::storage::Db;
+use crate::{Clock, Error, Result, Task, to_microseconds};
+
+/// A running task is cut short when no heartbeat arrives for longer than this.
+const HEARTBEAT_TIMEOUT: SignedDuration = SignedDuration::from_mins(2);
+
+/// Ember's core. All to-do and task operations go through it.
+pub struct Core {
+    pub(crate) db: Db,
+    clock: Box<dyn Clock>,
+    /// Held until the core is dropped. Declared last, so the database closes
+    /// before the lock is released.
+    _lock: Option<File>,
+}
+
+impl Core {
+    /// Opens the database at `path`, creating it if needed.
+    ///
+    /// Only one `Core` can have a database open. It holds a lock on a file
+    /// beside the database, named after it with `.lock` added, and opening the
+    /// database again fails with [`Error::AlreadyOpen`].
+    ///
+    /// A task that was running when the application last exited is ended at the
+    /// last heartbeat and continued in a new task. A suspended task is continued
+    /// too.
+    pub fn open(
+        path: impl AsRef<Path>,
+        clock: impl Clock + 'static,
+    ) -> Result<Self> {
+        let path = path.as_ref();
+        let lock = lock(path)?;
+        let core = Self {
+            db: Db::open(path)?,
+            clock: Box::new(clock),
+            _lock: lock,
+        };
+        core.db.transaction(|| {
+            match core.db.running_task()? {
+                Some(running) => {
+                    let end = match core.db.heartbeat()? {
+                        Some(last) => last,
+                        None => core.now()?,
+                    };
+                    core.interrupt(running, end)?;
+                }
+                None => {
+                    core.resume_suspended()?;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(core)
+    }
+
+    /// Records that the application is alive.
+    ///
+    /// If heartbeats were missed, the running task is ended at the last one, the
+    /// time since is saved as an away task, and the new task that continues the
+    /// work is returned.
+    pub fn heartbeat(&self) -> Result<Option<Task>> {
+        self.db.transaction(|| self.beat())
+    }
+
+    /// Stops the running task before the computer sleeps, and returns it.
+    pub fn suspend(&self) -> Result<Option<Task>> {
+        self.db.transaction(|| {
+            let stopped = self.end_running_task()?;
+            if let Some(task) = &stopped {
+                self.db.set_suspended_task(Some(task.task_id))?;
+            }
+            Ok(stopped)
+        })
+    }
+
+    /// Continues after sleep, and returns the new task if one was started.
+    ///
+    /// Time asleep is saved as an away task. Without [`Core::suspend`], sleep is
+    /// only detected when more than 2 minutes have passed since the last
+    /// heartbeat, and the away task starts at that heartbeat.
+    pub fn wake(&self) -> Result<Option<Task>> {
+        self.db.transaction(|| match self.resume_suspended()? {
+            Some(task) => Ok(Some(task)),
+            None => self.beat(),
+        })
+    }
+
+    /// The current time, at the precision that is stored.
+    pub(crate) fn now(&self) -> Result<Timestamp> {
+        to_microseconds(self.clock.now())
+    }
+
+    pub(crate) fn time_zone(&self) -> TimeZone {
+        self.clock.time_zone()
+    }
+
+    /// When a running task stopped being worked on: now, or the last heartbeat
+    /// if heartbeats were missed since.
+    pub(crate) fn active_until(&self) -> Result<Timestamp> {
+        let now = self.now()?;
+        Ok(self.missed_since(now)?.unwrap_or(now))
+    }
+
+    /// The last heartbeat, if heartbeats have been missed since.
+    fn missed_since(&self, now: Timestamp) -> Result<Option<Timestamp>> {
+        Ok(self
+            .db
+            .heartbeat()?
+            .filter(|&last| now.duration_since(last) > HEARTBEAT_TIMEOUT))
+    }
+
+    fn beat(&self) -> Result<Option<Task>> {
+        let now = self.now()?;
+        let resumed = match (self.missed_since(now)?, self.db.running_task()?) {
+            (Some(last), Some(running)) => Some(self.interrupt(running, last)?),
+            _ => None,
+        };
+        self.db.set_heartbeat(now)?;
+        Ok(resumed)
+    }
+
+    /// Ends the running task at `end`, and continues it in a new task.
+    fn interrupt(&self, mut running: Task, end: Timestamp) -> Result<Task> {
+        self.end_task_at(&mut running, end)?;
+        self.continue_after_away(running)
+    }
+
+    /// Continues the suspended task, unless it was deleted or its to-do is done.
+    fn resume_suspended(&self) -> Result<Option<Task>> {
+        let Some(id) = self.db.suspended_task()? else {
+            return Ok(None);
+        };
+        self.db.set_suspended_task(None)?;
+        match self.db.task(id)? {
+            Some(task) if !self.todo_is_done(&task)? => {
+                self.continue_after_away(task).map(Some)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Records the time since `task` ended as away, then starts a new task that
+    /// continues it.
+    fn continue_after_away(&self, task: Task) -> Result<Task> {
+        self.record_away(&task)?;
+        self.begin_task(task.task_title, task.task_desc, task.todo_id)
+    }
+}
+
+/// Locks the database at `path` for this core. A database in memory needs none.
+fn lock(path: &Path) -> Result<Option<File>> {
+    if path == Path::new(":memory:") {
+        return Ok(None);
+    }
+    let mut name = OsString::from(path);
+    name.push(".lock");
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(name)
+        .map_err(Error::Lock)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(TryLockError::WouldBlock) => Err(Error::AlreadyOpen),
+        Err(TryLockError::Error(error)) => Err(Error::Lock(error)),
+    }
+}
