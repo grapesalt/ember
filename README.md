@@ -36,6 +36,18 @@ For an in-depth look, see [`docs/design.md`](./docs/design.md). In short, the pr
 
 Design decisions are recorded as short ADRs in [`docs/adr/`](./docs/adr/).
 
+## Building
+
+Ember is built with nightly Rust, which `rust-toolchain.toml` selects. If you do not have it yet:
+
+```
+rustup toolchain install nightly --profile minimal
+rustup component add rustfmt clippy --toolchain nightly
+cargo build
+```
+
+See [`docs/adr/0007-nightly-rust.md`](./docs/adr/0007-nightly-rust.md) for why.
+
 ## License
 
 Ember is open source under the [GPL-3.0](./LICENSE.md).
