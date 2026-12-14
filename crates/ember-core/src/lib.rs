@@ -21,7 +21,9 @@ pub use self::core::Core;
 pub use jiff::Timestamp;
 pub use jiff::civil::{Date, Time};
 pub use jiff::tz::TimeZone;
-pub use types::{ActiveHours, Priority, Task, TaskKind, Todo};
+pub use types::{
+    ActiveHours, DeleteScope, Priority, Repeat, Task, TaskKind, Todo, TodoKind,
+};
 pub use uuid::Uuid;
 
 /// The source of the current time, provided by the application.
@@ -54,7 +56,18 @@ pub enum Error {
     /// A to-do was given a due time but no due date.
     #[error("A due time needs a due date.")]
     TimeWithoutDate,
-    /// A task cannot be started or resumed for a finished to-do.
+    /// A repeating to-do needs a due date, to count from.
+    #[error("A repeating to-do needs a due date.")]
+    RepeatWithoutDate,
+    /// A repeat rule has a zero interval or a day outside 1 to 31.
+    #[error("The repeat rule is invalid.")]
+    InvalidRepeat,
+    /// A finished repeating to-do cannot be reopened, since the next one has
+    /// been created.
+    #[error("A finished repeating to-do cannot be reopened.")]
+    RepeatDone,
+    /// A task cannot be started or resumed for a finished to-do, and its kind
+    /// cannot be changed.
     #[error("The to-do is already done.")]
     TodoDone,
     /// A task would end before it starts or lie in the future, or a stopped task

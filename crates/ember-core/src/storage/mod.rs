@@ -19,9 +19,9 @@ use rusqlite::{
 };
 use uuid::Uuid;
 
-use crate::{Error, Priority, Result, Task, TaskKind, Todo};
+use crate::{Error, Priority, Result, Task, TaskKind, Todo, TodoKind};
 
-const TODO_COLUMNS: &str = "todo_id, todo_title, todo_desc, created_at, due_date, priority, deferred, completed_at, revision, due_time";
+const TODO_COLUMNS: &str = "todo_id, todo_title, todo_desc, created_at, due_date, priority, deferred, completed_at, revision, due_time, repeat";
 const TASK_COLUMNS: &str = "task_id, task_title, task_desc, start_time, end_time, todo_id, kind, revision";
 
 /// The SQLite database. It only reads and writes; the rules live elsewhere.
@@ -88,12 +88,12 @@ impl Db {
         self.connection.execute(
             "INSERT INTO todo (todo_id, todo_title, todo_desc, created_at,
                  due_date, priority, deferred, completed_at, updated_at,
-                 revision, due_time, chosen_date, chosen_time)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?5, ?11)
+                 revision, due_time, repeat, chosen_date, chosen_time)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?5, ?11)
              ON CONFLICT (todo_id) DO UPDATE SET
                  todo_title = ?2, todo_desc = ?3, due_date = ?5, priority = ?6,
                  deferred = ?7, completed_at = ?8, updated_at = ?9,
-                 revision = ?10, due_time = ?11",
+                 revision = ?10, due_time = ?11, repeat = ?12",
             params![
                 todo.todo_id,
                 todo.todo_title,
@@ -106,6 +106,10 @@ impl Db {
                 updated_at.as_microsecond(),
                 todo.revision,
                 todo.due_time.map(|time| time.to_string()),
+                match todo.kind {
+                    TodoKind::Manual => None,
+                    TodoKind::Repeating(repeat) => Some(repeat.to_string()),
+                },
             ],
         )?;
         Ok(())
@@ -301,6 +305,8 @@ fn read_todo(row: &Row<'_>) -> rusqlite::Result<Todo> {
         completed_at: optional_time(row, 7)?,
         revision: row.get(8)?,
         due_time: optional_text(row, 9)?,
+        kind: optional_text(row, 10)?
+            .map_or(TodoKind::Manual, TodoKind::Repeating),
     })
 }
 

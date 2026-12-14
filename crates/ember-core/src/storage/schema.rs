@@ -19,12 +19,15 @@ CREATE TABLE todo (
     -- The due date and time last chosen, before any deferral.
     chosen_date  TEXT,
     chosen_time  TEXT,
+    -- How the to-do repeats, such as `days:7` or `months:1:31`, if it does.
+    repeat       TEXT,
     priority     INTEGER NOT NULL CHECK (priority IN (0, 1, 2)),
     deferred     INTEGER NOT NULL CHECK (deferred >= 0),
     completed_at INTEGER,
     revision     INTEGER NOT NULL CHECK (revision >= 0),
     updated_at   INTEGER NOT NULL,
-    CHECK (due_time IS NULL OR due_date IS NOT NULL)
+    CHECK (due_time IS NULL OR due_date IS NOT NULL),
+    CHECK (repeat IS NULL OR due_date IS NOT NULL)
 );
 
 CREATE TABLE task (

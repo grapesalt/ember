@@ -9,6 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use uuid::Uuid;
 
+use super::repeat::Repeat;
 use crate::{Core, Error, Result, Task, clean_title, to_microseconds};
 
 /// How long after its time a to-do counts as missed, how far each deferral step
@@ -60,6 +61,25 @@ pub enum Priority {
     Later,
 }
 
+/// Whether a to-do happens once or repeats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TodoKind {
+    /// Happens once.
+    #[default]
+    Manual,
+    /// When finished, the next one is created.
+    Repeating(Repeat),
+}
+
+/// Which to-dos deleting a repeating to-do removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeleteScope {
+    /// Only this one. The next one is created, as if this one were skipped.
+    Occurrence,
+    /// This one and every later one. No next one is created.
+    Series,
+}
+
 /// Something to be done.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Todo {
@@ -78,6 +98,8 @@ pub struct Todo {
     pub due_time: Option<Time>,
     /// How soon it should be done.
     pub priority: Priority,
+    /// Whether it happens once or repeats. A repeating to-do needs a due date.
+    pub kind: TodoKind,
     /// How far it has been deferred from the due date and time last chosen:
     /// 1000 for each week, 100 for each day and 1 for each half hour.
     pub deferred: u32,
@@ -107,6 +129,7 @@ impl Core {
             due_date,
             due_time,
             priority,
+            kind: TodoKind::Manual,
             deferred: 0,
             completed_at: None,
             revision: 0,
@@ -125,9 +148,10 @@ impl Core {
         self.db.todos()
     }
 
-    /// Saves the title, description, due date and time, priority and completion
-    /// time of `todo`, replacing the stored values. `created_at` and `deferred`
-    /// cannot be set. Changing the due date or time resets `deferred` to zero.
+    /// Saves the title, description, due date and time, priority, kind and
+    /// completion time of `todo`, replacing the stored values. `created_at` and
+    /// `deferred` cannot be set. Changing the due date or time resets `deferred`
+    /// to zero, and counts a repeating to-do from the new date.
     ///
     /// On success, `todo` is updated to match what was stored, including its new
     /// revision. On failure, it is left as it was.
@@ -137,15 +161,44 @@ impl Core {
     ///
     /// A new title or description is copied to every linked task. Completing a
     /// to-do also stops its running task.
-    pub fn update_todo(&self, todo: &mut Todo) -> Result<()> {
-        *todo = self.db.transaction(|| {
+    ///
+    /// Setting the kind makes a to-do repeat, or stops it. Completing a
+    /// repeating to-do creates the next one, which is returned. It copies the
+    /// title, description, priority and rule, and is due on the first date the
+    /// rule allows after both the date last chosen and today, at the time last
+    /// chosen.
+    ///
+    /// Fails with [`Error::RepeatWithoutDate`] or [`Error::InvalidRepeat`] for a
+    /// repeating to-do without a due date or with a bad rule. A finished to-do
+    /// cannot change kind ([`Error::TodoDone`]), and a finished repeating one
+    /// cannot be reopened ([`Error::RepeatDone`]).
+    pub fn update_todo(&self, todo: &mut Todo) -> Result<Option<Todo>> {
+        let (updated, spawned) = self.db.transaction(|| {
             let stored = self.require_todo(todo.todo_id)?;
             if todo.revision != stored.revision {
                 return Err(Error::OutdatedTodo);
             }
             check_due(todo.due_date, todo.due_time)?;
+            if let TodoKind::Repeating(repeat) = todo.kind {
+                repeat.check()?;
+                if todo.due_date.is_none() {
+                    return Err(Error::RepeatWithoutDate);
+                }
+            }
+            if stored.completed_at.is_some() {
+                if todo.kind != stored.kind {
+                    return Err(Error::TodoDone);
+                }
+                if todo.completed_at.is_none()
+                    && stored.kind != TodoKind::Manual
+                {
+                    return Err(Error::RepeatDone);
+                }
+            }
             let rescheduled = (todo.due_date, todo.due_time)
                 != (stored.due_date, stored.due_time);
+            let finishing =
+                stored.completed_at.is_none() && todo.completed_at.is_some();
             let stored_title = stored.todo_title.clone();
             let stored_desc = stored.todo_desc.clone();
             let updated = Todo {
@@ -155,6 +208,7 @@ impl Core {
                 due_time: todo.due_time,
                 deferred: if rescheduled { 0 } else { stored.deferred },
                 priority: todo.priority,
+                kind: todo.kind,
                 completed_at: todo
                     .completed_at
                     .map(to_microseconds)
@@ -187,17 +241,68 @@ impl Core {
             {
                 self.end_running_task()?;
             }
-            Ok(updated)
+            let spawned = if finishing {
+                self.spawn_next(&updated)?
+            } else {
+                None
+            };
+            Ok((updated, spawned))
         })?;
-        Ok(())
+        *todo = updated;
+        Ok(spawned)
     }
 
     /// Deletes a to-do. Its tasks are kept, without the link.
-    pub fn delete_todo(&self, id: Uuid) -> Result<()> {
+    ///
+    /// For an unfinished repeating to-do, [`DeleteScope::Occurrence`] first
+    /// creates the next one, as [`update_todo`](Self::update_todo) does when it
+    /// is completed, and returns it. [`DeleteScope::Series`] creates nothing, and
+    /// so ends the repeat. Finished to-dos never create a next one.
+    pub fn delete_todo(
+        &self,
+        id: Uuid,
+        scope: DeleteScope,
+    ) -> Result<Option<Todo>> {
         self.db.transaction(|| {
-            self.require_todo(id)?;
-            self.db.delete_todo(id, self.now()?)
+            let todo = self.require_todo(id)?;
+            let spawned = match scope {
+                DeleteScope::Occurrence if todo.completed_at.is_none() => {
+                    self.spawn_next(&todo)?
+                }
+                _ => None,
+            };
+            self.db.delete_todo(id, self.now()?)?;
+            Ok(spawned)
         })
+    }
+
+    /// Creates the to-do that follows a repeating one, or nothing if `todo` does
+    /// not repeat.
+    fn spawn_next(&self, todo: &Todo) -> Result<Option<Todo>> {
+        let TodoKind::Repeating(repeat) = todo.kind else {
+            return Ok(None);
+        };
+        let (anchor, time) = match self.db.chosen_due(todo.todo_id)? {
+            (Some(date), time) => (date, time),
+            _ => (
+                todo.due_date.ok_or(Error::RepeatWithoutDate)?,
+                todo.due_time,
+            ),
+        };
+        let now = self.now()?;
+        let today = self.time_zone().to_datetime(now).date();
+        let next = Todo {
+            todo_id: Uuid::now_v7(),
+            created_at: now,
+            due_date: Some(repeat.next(anchor, today)?),
+            due_time: time,
+            deferred: 0,
+            completed_at: None,
+            revision: 0,
+            ..todo.clone()
+        };
+        self.db.save_todo(&next, now)?;
+        Ok(Some(next))
     }
 
     /// Starts a new task for a to-do, with its title and description, stopping
