@@ -6,6 +6,7 @@
 //! | When | Call |
 //! | --- | --- |
 //! | At launch | [`Core::open`] |
+//! | At launch, to receive notifications | [`Core::notifications`] |
 //! | At least once a minute | [`Core::heartbeat`] |
 //! | Before the computer sleeps | [`Core::suspend`] |
 //! | After it wakes | [`Core::wake`] |

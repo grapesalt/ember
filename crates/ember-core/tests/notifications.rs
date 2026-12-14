@@ -6,7 +6,8 @@ use std::sync::mpsc::Receiver;
 
 use common::Fixture;
 use ember_core::{
-    ActiveHours, Date, Notification, Priority, Settings, Time, Todo, TodoKind,
+    ActiveHours, Core, Date, Notification, Priority, Settings, Time, Todo,
+    TodoKind,
 };
 
 const TODAY: Date = Date::constant(2026, 1, 1);
@@ -221,4 +222,37 @@ fn notifications_wait_for_the_active_hours() {
     assert!(received(&inbox).is_empty());
     work(&fixture, 1);
     assert_eq!(received(&inbox).len(), 1);
+}
+
+#[test]
+fn a_notification_is_not_repeated_after_a_restart() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("ember.db");
+    let clock = common::TestClock::new();
+    let beat = |core: &Core, minutes: u32| {
+        for _ in 0..minutes {
+            clock.advance(1);
+            core.heartbeat().unwrap();
+        }
+    };
+
+    let core = Core::open(&path, clock.clone()).unwrap();
+    let inbox = core.notifications();
+    core.create_todo(
+        "Call",
+        None,
+        Some(TODAY),
+        Some(Time::constant(9, 30, 0, 0)),
+        Priority::Later,
+        TodoKind::Manual,
+    )
+    .unwrap();
+    beat(&core, 25);
+    assert_eq!(received(&inbox).len(), 1);
+    drop(core);
+
+    let core = Core::open(&path, clock.clone()).unwrap();
+    let inbox = core.notifications();
+    beat(&core, 4);
+    assert!(received(&inbox).is_empty());
 }
