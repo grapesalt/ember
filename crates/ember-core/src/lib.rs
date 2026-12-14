@@ -13,11 +13,13 @@
 
 #![warn(unreachable_pub)]
 
+mod autocompletion;
 mod core;
 mod storage;
 mod types;
 
 pub use self::core::Core;
+pub use autocompletion::{Match, Matcher, Suggestion};
 pub use jiff::Timestamp;
 pub use jiff::civil::{Date, Time};
 pub use jiff::tz::TimeZone;

@@ -80,6 +80,16 @@ impl Db {
         self.list(&sql, [], read_todo)
     }
 
+    /// Unfinished to-dos, by priority, then due date and time, undated last.
+    pub(crate) fn open_todos(&self) -> Result<Vec<Todo>> {
+        let sql = format!(
+            "SELECT {TODO_COLUMNS} FROM todo WHERE completed_at IS NULL
+             ORDER BY priority, due_date IS NULL, due_date,
+                 due_time IS NULL, due_time, created_at, todo_id"
+        );
+        self.list(&sql, [], read_todo)
+    }
+
     pub(crate) fn save_todo(
         &self,
         todo: &Todo,
@@ -172,6 +182,17 @@ impl Db {
              ORDER BY start_time DESC, task_id DESC"
         );
         self.list(&sql, [], read_task)
+    }
+
+    /// The distinct titles of tasks other than away time, most recently
+    /// started first.
+    pub(crate) fn recent_titles(&self) -> Result<Vec<String>> {
+        self.list(
+            "SELECT task_title FROM task WHERE kind != 2
+             GROUP BY task_title ORDER BY max(start_time) DESC, task_title",
+            [],
+            |row| row.get(0),
+        )
     }
 
     pub(crate) fn running_task(&self) -> Result<Option<Task>> {
