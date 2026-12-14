@@ -56,6 +56,12 @@ CREATE TABLE state (
     suspended_task BLOB
 );
 INSERT INTO state (id) VALUES (0);
+
+-- Settings that differ from their defaults, by name.
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 ";
 
 /// Creates the schema in a new database, and refuses an unknown version.

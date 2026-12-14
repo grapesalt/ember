@@ -116,7 +116,7 @@ fn the_next_one_keeps_the_time_chosen_not_the_deferred_one() {
     todo.kind = days(1);
     fixture.core.update_todo(&mut todo).unwrap();
     fixture.advance(120);
-    fixture.core.defer(None).unwrap();
+    fixture.core.defer().unwrap();
     let mut todo = fixture.core.todo(todo.todo_id).unwrap().unwrap();
     assert_ne!(todo.due_time, Some(Time::constant(9, 0, 0, 0)));
     let next = complete(&fixture, &mut todo);

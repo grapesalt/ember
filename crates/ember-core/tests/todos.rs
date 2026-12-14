@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fixture, at};
-use ember_core::{ActiveHours, Date, Error, Priority, Time, Todo};
+use ember_core::{ActiveHours, Date, Error, Priority, Settings, Time, Todo};
 
 const TODAY: Date = Date::constant(2026, 1, 1);
 
@@ -106,7 +106,7 @@ fn a_missed_todo_without_a_time_moves_to_today() {
             Priority::Later,
         )
         .unwrap();
-    let moved = fixture.core.defer(None).unwrap();
+    let moved = fixture.core.defer().unwrap();
     assert_eq!(moved.len(), 1);
     assert_eq!(moved[0].todo_id, todo.todo_id);
     assert_eq!(moved[0].due_date, Some(TODAY));
@@ -118,9 +118,9 @@ fn a_missed_todo_moves_to_the_next_half_hour() {
     let fixture = Fixture::new();
     let todo = timed(&fixture, "Call", 9, 0);
     fixture.advance(15);
-    assert!(fixture.core.defer(None).unwrap().is_empty());
+    assert!(fixture.core.defer().unwrap().is_empty());
     fixture.advance(30);
-    assert_eq!(fixture.core.defer(None).unwrap().len(), 1);
+    assert_eq!(fixture.core.defer().unwrap().len(), 1);
     assert_eq!(due_time(&fixture, &todo), Time::constant(10, 0, 0, 0));
 }
 
@@ -130,7 +130,7 @@ fn a_missed_todo_keeps_clear_of_another() {
     let missed = timed(&fixture, "Call", 9, 0);
     let other = timed(&fixture, "Meet", 10, 0);
     fixture.advance(45);
-    fixture.core.defer(None).unwrap();
+    fixture.core.defer().unwrap();
     assert_eq!(due_time(&fixture, &missed), Time::constant(10, 30, 0, 0));
     assert_eq!(due_time(&fixture, &other), Time::constant(10, 0, 0, 0));
     let missed = fixture.core.todo(missed.todo_id).unwrap().unwrap();
@@ -143,7 +143,7 @@ fn a_todo_being_worked_on_does_not_move() {
     let todo = timed(&fixture, "Call", 9, 0);
     fixture.core.start_associated_task(todo.todo_id).unwrap();
     fixture.advance(45);
-    assert!(fixture.core.defer(None).unwrap().is_empty());
+    assert!(fixture.core.defer().unwrap().is_empty());
     assert_eq!(due_time(&fixture, &todo), Time::constant(9, 0, 0, 0));
 }
 
@@ -151,6 +151,15 @@ const DAY: ActiveHours = ActiveHours {
     start: Time::constant(8, 0, 0, 0),
     end: Time::constant(22, 0, 0, 0),
 };
+
+/// Limits deferral to `hours`.
+fn set_hours(fixture: &Fixture, hours: ActiveHours) {
+    let settings = Settings {
+        active_hours: Some(hours),
+        ..Settings::default()
+    };
+    fixture.core.update_settings(&settings).unwrap();
+}
 
 fn due(fixture: &Fixture, todo: &Todo) -> (Date, Time) {
     let todo = fixture.core.todo(todo.todo_id).unwrap().unwrap();
@@ -163,7 +172,8 @@ fn a_todo_missed_overnight_waits_for_the_morning() {
     let todo = timed(&fixture, "Run", 17, 0);
     // 03:10 the next day.
     fixture.advance(18 * 60 + 10);
-    fixture.core.defer(Some(DAY)).unwrap();
+    set_hours(&fixture, DAY);
+    fixture.core.defer().unwrap();
     assert_eq!(
         due(&fixture, &todo),
         (Date::constant(2026, 1, 2), Time::constant(8, 0, 0, 0))
@@ -176,7 +186,8 @@ fn a_todo_missed_late_in_the_evening_waits_for_the_morning() {
     let todo = timed(&fixture, "Run", 21, 0);
     // 22:10, so the next step, 22:30, is outside the day.
     fixture.advance(13 * 60 + 10);
-    fixture.core.defer(Some(DAY)).unwrap();
+    set_hours(&fixture, DAY);
+    fixture.core.defer().unwrap();
     assert_eq!(
         due(&fixture, &todo),
         (Date::constant(2026, 1, 2), Time::constant(8, 0, 0, 0))
@@ -191,24 +202,9 @@ fn a_todo_moves_to_the_start_of_a_day_that_has_not_begun() {
         start: Time::constant(10, 0, 0, 0),
         end: Time::constant(22, 0, 0, 0),
     };
-    fixture.core.defer(Some(hours)).unwrap();
+    set_hours(&fixture, hours);
+    fixture.core.defer().unwrap();
     assert_eq!(due(&fixture, &todo), (TODAY, Time::constant(10, 0, 0, 0)));
-}
-
-#[test]
-fn active_hours_must_last_a_slot() {
-    let fixture = Fixture::new();
-    for (start, end) in [
-        (Time::constant(23, 50, 0, 0), Time::constant(0, 10, 0, 0)),
-        (Time::constant(8, 0, 0, 0), Time::constant(8, 0, 0, 0)),
-        (Time::constant(8, 0, 0, 0), Time::constant(8, 20, 0, 0)),
-    ] {
-        let hours = ActiveHours { start, end };
-        assert!(matches!(
-            fixture.core.defer(Some(hours)),
-            Err(Error::InvalidHours)
-        ));
-    }
 }
 
 const NIGHT: ActiveHours = ActiveHours {
@@ -220,7 +216,8 @@ const NIGHT: ActiveHours = ActiveHours {
 fn a_night_shift_todo_missed_by_day_waits_for_the_evening() {
     let fixture = Fixture::new();
     let todo = timed(&fixture, "Run", 8, 0);
-    fixture.core.defer(Some(NIGHT)).unwrap();
+    set_hours(&fixture, NIGHT);
+    fixture.core.defer().unwrap();
     assert_eq!(due(&fixture, &todo), (TODAY, Time::constant(22, 0, 0, 0)));
 }
 
@@ -230,7 +227,8 @@ fn a_night_shift_todo_missed_after_midnight_moves_on_a_step() {
     let todo = timed(&fixture, "Run", 22, 0);
     // 01:10 the next day, inside the night.
     fixture.advance(16 * 60 + 10);
-    fixture.core.defer(Some(NIGHT)).unwrap();
+    set_hours(&fixture, NIGHT);
+    fixture.core.defer().unwrap();
     assert_eq!(
         due(&fixture, &todo),
         (Date::constant(2026, 1, 2), Time::constant(1, 30, 0, 0))

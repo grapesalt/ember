@@ -29,7 +29,7 @@ pub struct ActiveHours {
 impl ActiveHours {
     /// Fails unless the day lasts at least one slot. Equal start and end last
     /// no time.
-    fn check(self) -> Result<()> {
+    pub(crate) fn check(self) -> Result<()> {
         let mut length = self.end.duration_since(self.start);
         if length.is_negative() {
             length += SignedDuration::from_hours(24);
@@ -340,15 +340,13 @@ impl Core {
     ///
     /// A to-do whose task is running, or paused for sleep, does not move.
     ///
-    /// With `hours`, a to-do with a due time is only moved to a time within
-    /// them. A step outside them skips to the start of the next period, today's
-    /// if it has not started yet, and otherwise tomorrow's. Fails with
-    /// [`Error::InvalidHours`] if they are shorter than 30 minutes.
-    pub fn defer(&self, hours: Option<ActiveHours>) -> Result<Vec<Todo>> {
-        if let Some(hours) = hours {
-            hours.check()?;
-        }
+    /// With active hours set in [`Settings`](crate::Settings), a to-do with a due time is only
+    /// moved to a time within them. A step outside them skips to the start of
+    /// the next period, today's if it has not started yet, and otherwise
+    /// tomorrow's.
+    pub fn defer(&self) -> Result<Vec<Todo>> {
         self.db.transaction(|| {
+            let hours = self.settings()?.active_hours;
             let now = self.now()?;
             let zone = self.time_zone();
             let today = zone.to_datetime(now).date();

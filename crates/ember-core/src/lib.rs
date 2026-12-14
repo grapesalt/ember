@@ -22,7 +22,8 @@ pub use jiff::Timestamp;
 pub use jiff::civil::{Date, Time};
 pub use jiff::tz::TimeZone;
 pub use types::{
-    ActiveHours, DeleteScope, Priority, Repeat, Task, TaskKind, Todo, TodoKind,
+    ActiveHours, DeleteScope, Priority, Repeat, Settings, Task, TaskKind, Todo,
+    TodoKind,
 };
 pub use uuid::Uuid;
 
@@ -53,6 +54,9 @@ pub enum Error {
     /// Active hours are shorter than 30 minutes.
     #[error("The active hours must last at least 30 minutes.")]
     InvalidHours,
+    /// The reminder delay is shorter than a minute.
+    #[error("The reminder delay must be at least one minute.")]
+    InvalidReminder,
     /// A to-do was given a due time but no due date.
     #[error("A due time needs a due date.")]
     TimeWithoutDate,
