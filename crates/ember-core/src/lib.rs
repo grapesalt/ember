@@ -15,6 +15,7 @@
 
 mod autocompletion;
 mod core;
+mod notification;
 mod storage;
 mod types;
 
@@ -23,6 +24,7 @@ pub use autocompletion::{Match, Matcher, Suggestion};
 pub use jiff::Timestamp;
 pub use jiff::civil::{Date, Time};
 pub use jiff::tz::TimeZone;
+pub use notification::Notification;
 pub use types::{
     ActiveHours, DeleteScope, Priority, Repeat, Settings, Task, TaskKind, Todo,
     TodoKind,

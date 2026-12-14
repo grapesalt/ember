@@ -164,7 +164,7 @@ impl Db {
         )?;
         self.connection
             .execute("DELETE FROM todo WHERE todo_id = ?1", [id])?;
-        Ok(())
+        self.forget_notified(id)
     }
 
     pub(crate) fn task(&self, id: Uuid) -> Result<Option<Task>> {
@@ -263,6 +263,40 @@ impl Db {
     pub(crate) fn delete_task(&self, id: Uuid) -> Result<()> {
         self.connection
             .execute("DELETE FROM task WHERE task_id = ?1", [id])?;
+        self.forget_notified(id)
+    }
+
+    pub(crate) fn was_notified(
+        &self,
+        kind: &str,
+        subject: Uuid,
+        key: &str,
+    ) -> Result<bool> {
+        Ok(self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM notified
+                 WHERE kind = ?1 AND subject = ?2 AND key = ?3)",
+            params![kind, subject, key],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub(crate) fn mark_notified(
+        &self,
+        kind: &str,
+        subject: Uuid,
+        key: &str,
+    ) -> Result<()> {
+        self.connection.execute(
+            "INSERT OR IGNORE INTO notified (kind, subject, key)
+             VALUES (?1, ?2, ?3)",
+            params![kind, subject, key],
+        )?;
+        Ok(())
+    }
+
+    fn forget_notified(&self, subject: Uuid) -> Result<()> {
+        self.connection
+            .execute("DELETE FROM notified WHERE subject = ?1", [subject])?;
         Ok(())
     }
 

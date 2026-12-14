@@ -40,7 +40,7 @@ impl ActiveHours {
         Ok(())
     }
 
-    fn contains(self, time: Time) -> bool {
+    pub(crate) fn contains(self, time: Time) -> bool {
         if self.start < self.end {
             self.start <= time && time < self.end
         } else {
@@ -431,7 +431,7 @@ impl Core {
     }
 
     /// The to-dos whose task is running or will continue after sleep.
-    fn busy_todos(&self) -> Result<Vec<Uuid>> {
+    pub(crate) fn busy_todos(&self) -> Result<Vec<Uuid>> {
         let running = self.db.running_task()?;
         let suspended = match self.db.suspended_task()? {
             Some(id) => self.db.task(id)?,
@@ -458,7 +458,11 @@ fn check_due(date: Option<Date>, time: Option<Time>) -> Result<()> {
 
 /// The instant of a local date and time. A time skipped when clocks go forward
 /// is read as the same amount of time later.
-fn instant(date: Date, time: Time, zone: &TimeZone) -> Result<Timestamp> {
+pub(crate) fn instant(
+    date: Date,
+    time: Time,
+    zone: &TimeZone,
+) -> Result<Timestamp> {
     zone.to_timestamp(date.to_datetime(time))
         .map_err(|_| Error::DateOutOfRange)
 }

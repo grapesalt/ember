@@ -8,12 +8,14 @@
 use std::ffi::OsString;
 use std::fs::{File, TryLockError};
 use std::path::Path;
+use std::sync::Mutex;
+use std::sync::mpsc::Sender;
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::storage::Db;
-use crate::{Clock, Error, Result, Task, to_microseconds};
+use crate::{Clock, Error, Notification, Result, Task, to_microseconds};
 
 /// A running task is cut short when no heartbeat arrives for longer than this.
 const HEARTBEAT_TIMEOUT: SignedDuration = SignedDuration::from_mins(2);
@@ -22,6 +24,7 @@ const HEARTBEAT_TIMEOUT: SignedDuration = SignedDuration::from_mins(2);
 pub struct Core {
     pub(crate) db: Db,
     clock: Box<dyn Clock>,
+    pub(crate) notifier: Mutex<Option<Sender<Notification>>>,
     /// Held until the core is dropped. Declared last, so the database closes
     /// before the lock is released.
     _lock: Option<File>,
@@ -46,6 +49,7 @@ impl Core {
         let core = Self {
             db: Db::open(path)?,
             clock: Box::new(clock),
+            notifier: Mutex::new(None),
             _lock: lock,
         };
         core.db.transaction(|| {
@@ -71,8 +75,13 @@ impl Core {
     /// If heartbeats were missed, the running task is ended at the last one, the
     /// time since is saved as an away task, and the new task that continues the
     /// work is returned.
+    ///
+    /// It also sends the notifications that have become due, to whoever called
+    /// [`Core::notifications`].
     pub fn heartbeat(&self) -> Result<Option<Task>> {
-        self.db.transaction(|| self.beat())
+        let resumed = self.db.transaction(|| self.beat())?;
+        self.send_notifications()?;
+        Ok(resumed)
     }
 
     /// Stops the running task before the computer sleeps, and returns it.

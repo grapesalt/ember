@@ -49,6 +49,15 @@ CREATE UNIQUE INDEX task_running ON task ((end_time IS NULL))
     WHERE end_time IS NULL;
 CREATE INDEX task_todo ON task (todo_id);
 
+-- Notifications already sent: a kind, the task or to-do they were about, and
+-- what made them due, so the same one is never sent twice.
+CREATE TABLE notified (
+    kind    TEXT NOT NULL,
+    subject BLOB NOT NULL,
+    key     TEXT NOT NULL,
+    PRIMARY KEY (kind, subject, key)
+);
+
 -- A single row of values the core needs across restarts.
 CREATE TABLE state (
     id             INTEGER PRIMARY KEY CHECK (id = 0),

@@ -31,6 +31,8 @@ fn settings_are_kept_and_can_return_to_their_defaults() {
     let changed = Settings {
         active_hours: Some(NIGHT),
         reminder_after: None,
+        remind_before: None,
+        notify_deferred: false,
     };
     fixture.core.update_settings(&changed).unwrap();
     assert_eq!(fixture.core.settings().unwrap(), changed);
@@ -46,6 +48,8 @@ fn settings_survive_reopening() {
     let changed = Settings {
         active_hours: Some(NIGHT),
         reminder_after: minutes(90),
+        remind_before: minutes(15),
+        notify_deferred: false,
     };
     {
         let core = Core::open(&path, common::TestClock::new()).unwrap();
@@ -70,6 +74,7 @@ fn invalid_settings_are_refused_and_nothing_is_saved() {
             end: Time::constant(8, 20, 0, 0),
         }),
         reminder_after: minutes(10),
+        ..Settings::default()
     };
     assert!(matches!(
         fixture.core.update_settings(&short_day),
@@ -78,9 +83,18 @@ fn invalid_settings_are_refused_and_nothing_is_saved() {
     let quick_reminder = Settings {
         active_hours: Some(NIGHT),
         reminder_after: Some(Duration::from_secs(30)),
+        ..Settings::default()
     };
     assert!(matches!(
         fixture.core.update_settings(&quick_reminder),
+        Err(Error::InvalidReminder)
+    ));
+    let quick_warning = Settings {
+        remind_before: Some(Duration::from_secs(30)),
+        ..Settings::default()
+    };
+    assert!(matches!(
+        fixture.core.update_settings(&quick_warning),
         Err(Error::InvalidReminder)
     ));
     assert_eq!(fixture.core.settings().unwrap(), Settings::default());
