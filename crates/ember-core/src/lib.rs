@@ -15,6 +15,7 @@
 
 mod autocompletion;
 mod core;
+mod data;
 mod notification;
 mod stats;
 mod storage;
@@ -22,6 +23,7 @@ mod types;
 
 pub use self::core::Core;
 pub use autocompletion::{Match, Matcher, Suggestion};
+pub use data::Export;
 pub use jiff::Timestamp;
 pub use jiff::civil::{Date, Time};
 pub use jiff::tz::TimeZone;

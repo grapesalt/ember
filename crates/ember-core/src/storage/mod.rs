@@ -432,6 +432,39 @@ impl Db {
         Ok(())
     }
 
+    /// Every stored setting, by name.
+    pub(crate) fn all_settings(&self) -> Result<Vec<(String, String)>> {
+        self.list("SELECT key, value FROM settings ORDER BY key", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+    }
+
+    /// Removes every to-do, task and setting, and forgets the heartbeat.
+    pub(crate) fn clear(&self) -> Result<()> {
+        self.connection.execute_batch(
+            "DELETE FROM task;
+             DELETE FROM todo;
+             DELETE FROM settings;
+             DELETE FROM notified;
+             UPDATE state SET heartbeat = NULL, suspended_task = NULL;",
+        )?;
+        Ok(())
+    }
+
+    /// Rewrites the file, so that removed data is not left in it. This cannot
+    /// run inside a transaction.
+    pub(crate) fn compact(&self) -> Result<()> {
+        self.connection.execute_batch("VACUUM")?;
+        // The rewrite goes through the write-ahead log, which is emptied into
+        // the file and then cut to nothing.
+        self.connection.query_row(
+            "PRAGMA wal_checkpoint(TRUNCATE)",
+            [],
+            |_| Ok(()),
+        )?;
+        Ok(())
+    }
+
     pub(crate) fn setting(&self, key: &str) -> Result<Option<String>> {
         Ok(self
             .connection
