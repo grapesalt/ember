@@ -30,6 +30,9 @@ CREATE TABLE todo (
     CHECK (repeat IS NULL OR due_date IS NOT NULL)
 );
 
+CREATE INDEX todo_completed ON todo (completed_at)
+    WHERE completed_at IS NOT NULL;
+
 CREATE TABLE task (
     task_id    BLOB PRIMARY KEY,
     task_title TEXT NOT NULL,
@@ -48,6 +51,9 @@ CREATE TABLE task (
 CREATE UNIQUE INDEX task_running ON task ((end_time IS NULL))
     WHERE end_time IS NULL;
 CREATE INDEX task_todo ON task (todo_id);
+-- For reading the tasks of a period, and a page of tasks at a time.
+CREATE INDEX task_start ON task (start_time);
+CREATE INDEX task_end ON task (end_time);
 
 -- Notifications already sent: a kind, the task or to-do they were about, and
 -- what made them due, so the same one is never sent twice.

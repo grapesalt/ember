@@ -8,28 +8,40 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use ember_core::{Clock, Core, TaskKind, TimeZone, Timestamp};
 use jiff::SignedDuration;
 
-/// A clock in UTC that starts at [`start`] and only moves when told.
+/// A clock that starts at [`start`], in UTC unless given a zone, and only moves
+/// when told.
 #[derive(Clone)]
-pub struct TestClock(Arc<AtomicI64>);
+pub struct TestClock {
+    micros: Arc<AtomicI64>,
+    zone: TimeZone,
+}
 
 impl TestClock {
     pub fn new() -> Self {
-        Self(Arc::new(AtomicI64::new(start().as_microsecond())))
+        Self::in_zone(TimeZone::UTC)
+    }
+
+    pub fn in_zone(zone: TimeZone) -> Self {
+        Self {
+            micros: Arc::new(AtomicI64::new(start().as_microsecond())),
+            zone,
+        }
     }
 
     pub fn advance(&self, minutes: i64) {
-        self.0.fetch_add(minutes * 60 * 1_000_000, Ordering::SeqCst);
+        self.micros
+            .fetch_add(minutes * 60 * 1_000_000, Ordering::SeqCst);
     }
 }
 
 impl Clock for TestClock {
     fn now(&self) -> Timestamp {
-        Timestamp::from_microsecond(self.0.load(Ordering::SeqCst))
+        Timestamp::from_microsecond(self.micros.load(Ordering::SeqCst))
             .expect("test time is in range")
     }
 
     fn time_zone(&self) -> TimeZone {
-        TimeZone::UTC
+        self.zone.clone()
     }
 }
 
@@ -41,7 +53,14 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new() -> Self {
-        let clock = TestClock::new();
+        Self::with_clock(TestClock::new())
+    }
+
+    pub fn in_zone(zone: TimeZone) -> Self {
+        Self::with_clock(TestClock::in_zone(zone))
+    }
+
+    fn with_clock(clock: TestClock) -> Self {
         let core = Core::open(":memory:", clock.clone())
             .expect("an in-memory database opens");
         Self { core, clock }

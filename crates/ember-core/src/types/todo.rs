@@ -143,6 +143,15 @@ impl Core {
         self.db.todo(id)
     }
 
+    /// The to-dos finished from `from` up to `to`, earliest first.
+    pub fn todos_completed_between(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Todo>> {
+        self.db.todos_completed_between(from, to)
+    }
+
     /// All to-dos, including finished ones, oldest first.
     pub fn todos(&self) -> Result<Vec<Todo>> {
         self.db.todos()

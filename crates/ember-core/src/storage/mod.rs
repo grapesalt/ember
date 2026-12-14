@@ -195,6 +195,108 @@ impl Db {
         )
     }
 
+    /// Finished tasks that share time with `from` to `to`, latest start first.
+    pub(crate) fn tasks_between(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Task>> {
+        let sql = format!(
+            "SELECT {TASK_COLUMNS} FROM task
+             WHERE end_time > ?1 AND start_time < ?2
+             ORDER BY start_time DESC, task_id DESC"
+        );
+        self.list(
+            &sql,
+            params![from.as_microsecond(), to.as_microsecond()],
+            read_task,
+        )
+    }
+
+    /// Up to `limit` tasks, latest start first, after `after` if given.
+    pub(crate) fn tasks_page(
+        &self,
+        after: Option<(Timestamp, Uuid)>,
+        limit: usize,
+    ) -> Result<Vec<Task>> {
+        let sql = format!(
+            "SELECT {TASK_COLUMNS} FROM task
+             WHERE ?1 IS NULL OR (start_time, task_id) < (?1, ?2)
+             ORDER BY start_time DESC, task_id DESC LIMIT ?3"
+        );
+        self.list(
+            &sql,
+            params![
+                after.map(|(start, _)| start.as_microsecond()),
+                after.map(|(_, id)| id),
+                i64::try_from(limit).unwrap_or(i64::MAX),
+            ],
+            read_task,
+        )
+    }
+
+    /// When the finished tasks, other than away time, that share time with
+    /// `from` to `to` started and ended.
+    pub(crate) fn worked_spans(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<(Timestamp, Timestamp)>> {
+        self.list(
+            "SELECT start_time, end_time FROM task
+             WHERE kind != 2 AND end_time > ?1 AND start_time < ?2",
+            params![from.as_microsecond(), to.as_microsecond()],
+            |row| Ok((time(row, 0)?, time(row, 1)?)),
+        )
+    }
+
+    /// When the tasks, other than away time, that ended from `from` up to `to`
+    /// ended.
+    pub(crate) fn finish_times(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Timestamp>> {
+        self.list(
+            "SELECT end_time FROM task
+             WHERE kind != 2 AND end_time >= ?1 AND end_time < ?2",
+            params![from.as_microsecond(), to.as_microsecond()],
+            |row| time(row, 0),
+        )
+    }
+
+    /// When the to-dos finished from `from` up to `to` were finished.
+    pub(crate) fn completion_times(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Timestamp>> {
+        self.list(
+            "SELECT completed_at FROM todo
+             WHERE completed_at >= ?1 AND completed_at < ?2",
+            params![from.as_microsecond(), to.as_microsecond()],
+            |row| time(row, 0),
+        )
+    }
+
+    /// To-dos finished from `from` up to `to`, earliest first.
+    pub(crate) fn todos_completed_between(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Todo>> {
+        let sql = format!(
+            "SELECT {TODO_COLUMNS} FROM todo
+             WHERE completed_at >= ?1 AND completed_at < ?2
+             ORDER BY completed_at, todo_id"
+        );
+        self.list(
+            &sql,
+            params![from.as_microsecond(), to.as_microsecond()],
+            read_todo,
+        )
+    }
+
     pub(crate) fn running_task(&self) -> Result<Option<Task>> {
         let sql =
             format!("SELECT {TASK_COLUMNS} FROM task WHERE end_time IS NULL");

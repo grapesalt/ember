@@ -130,6 +130,40 @@ impl Core {
         self.db.tasks()
     }
 
+    /// The tasks that share time with `from` to `to`, latest start first. A
+    /// running task counts until now. Away time is included.
+    pub fn tasks_between(
+        &self,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Task>> {
+        self.db.transaction(|| {
+            let mut tasks = Vec::new();
+            if let Some(running) = self.db.running_task()?
+                && running.start_time < to
+                && self.active_until()? > from
+            {
+                tasks.push(running);
+            }
+            tasks.extend(self.db.tasks_between(from, to)?);
+            Ok(tasks)
+        })
+    }
+
+    /// Up to `limit` tasks, latest start first, for showing the history a
+    /// screen at a time. Pass the last task of the previous page as `after` to
+    /// get the next one, and nothing for the first. A short page is the last.
+    pub fn tasks_page(
+        &self,
+        after: Option<&Task>,
+        limit: usize,
+    ) -> Result<Vec<Task>> {
+        self.db.tasks_page(
+            after.map(|task| (task.start_time, task.task_id)),
+            limit,
+        )
+    }
+
     /// The task being tracked, if there is one.
     pub fn running_task(&self) -> Result<Option<Task>> {
         self.db.running_task()
