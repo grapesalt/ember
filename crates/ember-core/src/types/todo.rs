@@ -110,7 +110,9 @@ pub struct Todo {
 }
 
 impl Core {
-    /// Creates a to-do. A due time needs a due date.
+    /// Creates a to-do. A due time needs a due date, and so does a repeating
+    /// to-do, which fails with [`Error::RepeatWithoutDate`] or
+    /// [`Error::InvalidRepeat`] without one or with a bad rule.
     pub fn create_todo(
         &self,
         title: &str,
@@ -118,9 +120,11 @@ impl Core {
         due_date: Option<Date>,
         due_time: Option<Time>,
         priority: Priority,
+        kind: TodoKind,
     ) -> Result<Todo> {
         let title = clean_title(title)?;
         check_due(due_date, due_time)?;
+        check_kind(kind, due_date)?;
         let todo = Todo {
             todo_id: Uuid::now_v7(),
             todo_title: title,
@@ -129,7 +133,7 @@ impl Core {
             due_date,
             due_time,
             priority,
-            kind: TodoKind::Manual,
+            kind,
             deferred: 0,
             completed_at: None,
             revision: 0,
@@ -188,12 +192,7 @@ impl Core {
                 return Err(Error::OutdatedTodo);
             }
             check_due(todo.due_date, todo.due_time)?;
-            if let TodoKind::Repeating(repeat) = todo.kind {
-                repeat.check()?;
-                if todo.due_date.is_none() {
-                    return Err(Error::RepeatWithoutDate);
-                }
-            }
+            check_kind(todo.kind, todo.due_date)?;
             if stored.completed_at.is_some() {
                 if todo.kind != stored.kind {
                     return Err(Error::TodoDone);
@@ -456,6 +455,17 @@ impl Core {
     pub(crate) fn require_todo(&self, id: Uuid) -> Result<Todo> {
         self.db.todo(id)?.ok_or(Error::TodoNotFound(id))
     }
+}
+
+/// A repeating to-do needs a valid rule and a due date to count from.
+fn check_kind(kind: TodoKind, due_date: Option<Date>) -> Result<()> {
+    if let TodoKind::Repeating(repeat) = kind {
+        repeat.check()?;
+        if due_date.is_none() {
+            return Err(Error::RepeatWithoutDate);
+        }
+    }
+    Ok(())
 }
 
 fn check_due(date: Option<Date>, time: Option<Time>) -> Result<()> {

@@ -28,7 +28,14 @@ fn tasks_are_exported_with_their_times_and_link() {
     fixture.advance(120);
     let todo = fixture
         .core
-        .create_todo("Pay rent", None, None, None, Priority::Later)
+        .create_todo(
+            "Pay rent",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     let linked = fixture
         .core
@@ -110,6 +117,7 @@ fn todos_and_settings_are_exported() {
             Some(Date::constant(2026, 1, 5)),
             None,
             Priority::Now,
+            TodoKind::Manual,
         )
         .unwrap();
     todo.kind = TodoKind::Repeating(Repeat::Days { every: 7 });
@@ -158,7 +166,14 @@ fn deleting_everything_leaves_a_working_empty_core() {
     fixture.core.create_task("Write", None).unwrap();
     fixture
         .core
-        .create_todo("Call", None, None, None, Priority::Later)
+        .create_todo(
+            "Call",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     fixture.core.set_app_setting("theme", Some("dark")).unwrap();
     fixture
@@ -185,8 +200,15 @@ fn deleted_text_is_gone_from_the_file() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("ember.db");
     let core = Core::open(&path, TestClock::new()).unwrap();
-    core.create_todo("Zebra-secret-title", None, None, None, Priority::Later)
-        .unwrap();
+    core.create_todo(
+        "Zebra-secret-title",
+        None,
+        None,
+        None,
+        Priority::Later,
+        TodoKind::Manual,
+    )
+    .unwrap();
     core.create_task("Zebra-secret-task", None).unwrap();
     core.delete_all_data().unwrap();
 

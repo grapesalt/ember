@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fixture, at, spans};
-use ember_core::{Error, Priority, Task, TaskKind, Uuid};
+use ember_core::{Error, Priority, Task, TaskKind, TodoKind, Uuid};
 
 /// A task A from 0 to 1 minutes, away time from 1 to 11, and a running task B
 /// from 11, with the clock at 12.
@@ -92,7 +92,14 @@ fn manual_time_can_be_linked_to_a_finished_todo() {
     let (fixture, _) = with_away();
     let mut todo = fixture
         .core
-        .create_todo("Write", Some("notes"), None, None, Priority::Later)
+        .create_todo(
+            "Write",
+            Some("notes"),
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     todo.completed_at = Some(at(12));
     fixture.core.update_todo(&mut todo).unwrap();

@@ -3,7 +3,9 @@
 mod common;
 
 use common::{Fixture, at};
-use ember_core::{ActiveHours, Date, Error, Priority, Settings, Time, Todo};
+use ember_core::{
+    ActiveHours, Date, Error, Priority, Settings, Time, Todo, TodoKind,
+};
 
 const TODAY: Date = Date::constant(2026, 1, 1);
 
@@ -16,6 +18,7 @@ fn timed(fixture: &Fixture, title: &str, hour: i8, minute: i8) -> Todo {
             Some(TODAY),
             Some(Time::constant(hour, minute, 0, 0)),
             Priority::Later,
+            TodoKind::Manual,
         )
         .unwrap()
 }
@@ -39,6 +42,7 @@ fn a_due_time_needs_a_due_date() {
         None,
         Some(Time::constant(9, 0, 0, 0)),
         Priority::Now,
+        TodoKind::Manual,
     );
     assert!(matches!(result, Err(Error::TimeWithoutDate)));
 }
@@ -48,7 +52,14 @@ fn a_stale_copy_cannot_be_saved() {
     let fixture = Fixture::new();
     let mut first = fixture
         .core
-        .create_todo("Read", None, None, None, Priority::Later)
+        .create_todo(
+            "Read",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     let mut stale = first.clone();
     first.priority = Priority::Now;
@@ -66,7 +77,14 @@ fn renaming_a_todo_renames_its_tasks() {
     let fixture = Fixture::new();
     let mut todo = fixture
         .core
-        .create_todo("Read", None, None, None, Priority::Later)
+        .create_todo(
+            "Read",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     let task = fixture.core.start_associated_task(todo.todo_id).unwrap();
     todo.todo_title = "Read a book".into();
@@ -80,7 +98,14 @@ fn finishing_a_todo_stops_its_task() {
     let fixture = Fixture::new();
     let mut todo = fixture
         .core
-        .create_todo("Read", None, None, None, Priority::Later)
+        .create_todo(
+            "Read",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     fixture.core.start_associated_task(todo.todo_id).unwrap();
     fixture.advance(5);
@@ -104,6 +129,7 @@ fn a_missed_todo_without_a_time_moves_to_today() {
             Some(Date::constant(2025, 12, 31)),
             None,
             Priority::Later,
+            TodoKind::Manual,
         )
         .unwrap();
     let moved = fixture.core.defer().unwrap();

@@ -18,9 +18,9 @@ fn months(every: u8, day: u8) -> TodoKind {
     TodoKind::Repeating(Repeat::Months { every, day })
 }
 
-/// A to-do made repeating by editing it, due on `date`.
+/// A repeating to-do, due on `date`.
 fn repeating(fixture: &Fixture, date: Date, kind: TodoKind) -> Todo {
-    let mut todo = fixture
+    fixture
         .core
         .create_todo(
             "Water plants",
@@ -28,11 +28,9 @@ fn repeating(fixture: &Fixture, date: Date, kind: TodoKind) -> Todo {
             Some(date),
             None,
             Priority::Next,
+            kind,
         )
-        .unwrap();
-    todo.kind = kind;
-    assert!(fixture.core.update_todo(&mut todo).unwrap().is_none());
-    todo
+        .unwrap()
 }
 
 /// Completes `todo` and returns the one created after it.
@@ -46,11 +44,63 @@ fn complete(fixture: &Fixture, todo: &mut Todo) -> Todo {
 }
 
 #[test]
+fn a_one_time_to_do_can_be_edited_into_a_repeating_one() {
+    let fixture = Fixture::new();
+    let mut todo = fixture
+        .core
+        .create_todo(
+            "Pay rent",
+            None,
+            Some(TODAY),
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
+        .unwrap();
+    todo.kind = months(1, 1);
+    assert!(fixture.core.update_todo(&mut todo).unwrap().is_none());
+    let stored = fixture.core.todo(todo.todo_id).unwrap().unwrap();
+    assert_eq!(stored.kind, months(1, 1));
+}
+
+#[test]
+fn a_repeating_to_do_can_be_created_and_needs_a_date_and_a_good_rule() {
+    let fixture = Fixture::new();
+    let create = |date, kind| {
+        fixture.core.create_todo(
+            "Pay rent",
+            None,
+            date,
+            None,
+            Priority::Later,
+            kind,
+        )
+    };
+    assert_eq!(create(Some(TODAY), days(7)).unwrap().kind, days(7));
+    assert!(matches!(
+        create(None, days(7)),
+        Err(Error::RepeatWithoutDate)
+    ));
+    assert!(matches!(
+        create(Some(TODAY), months(1, 32)),
+        Err(Error::InvalidRepeat)
+    ));
+    assert_eq!(fixture.core.todos().unwrap().len(), 1);
+}
+
+#[test]
 fn a_repeating_to_do_needs_a_due_date() {
     let fixture = Fixture::new();
     let mut todo = fixture
         .core
-        .create_todo("Pay rent", None, None, None, Priority::Later)
+        .create_todo(
+            "Pay rent",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     todo.kind = months(1, 1);
     assert!(matches!(
@@ -65,7 +115,14 @@ fn a_bad_rule_is_refused() {
     for kind in [days(0), months(0, 1), months(1, 0), months(1, 32)] {
         let mut todo = fixture
             .core
-            .create_todo("Pay rent", None, Some(TODAY), None, Priority::Later)
+            .create_todo(
+                "Pay rent",
+                None,
+                Some(TODAY),
+                None,
+                Priority::Later,
+                TodoKind::Manual,
+            )
             .unwrap();
         todo.kind = kind;
         assert!(matches!(
@@ -111,6 +168,7 @@ fn the_next_one_keeps_the_time_chosen_not_the_deferred_one() {
             Some(TODAY),
             Some(Time::constant(9, 0, 0, 0)),
             Priority::Later,
+            TodoKind::Manual,
         )
         .unwrap();
     todo.kind = days(1);
@@ -239,7 +297,14 @@ fn deleting_a_one_time_or_finished_to_do_creates_nothing() {
     let fixture = Fixture::new();
     let once = fixture
         .core
-        .create_todo("Call", None, Some(TODAY), None, Priority::Later)
+        .create_todo(
+            "Call",
+            None,
+            Some(TODAY),
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     assert!(
         fixture

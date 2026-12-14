@@ -5,7 +5,7 @@ mod common;
 use std::time::Duration;
 
 use common::{Fixture, at};
-use ember_core::{Date, Priority, TimeZone, Timestamp};
+use ember_core::{Date, Priority, TimeZone, Timestamp, TodoKind};
 
 const JAN_1: Date = Date::constant(2026, 1, 1);
 const JAN_2: Date = Date::constant(2026, 1, 2);
@@ -87,7 +87,14 @@ fn the_calendar_counts_finished_todos_and_tasks_for_each_day() {
         .unwrap();
     let mut todo = fixture
         .core
-        .create_todo("Call", None, None, None, Priority::Later)
+        .create_todo(
+            "Call",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     todo.completed_at = Some(at(24 * 60));
     fixture.core.update_todo(&mut todo).unwrap();
@@ -137,7 +144,14 @@ fn range_reads_return_what_overlaps_and_include_the_running_task() {
 
     let mut todo = fixture
         .core
-        .create_todo("Done", None, None, None, Priority::Later)
+        .create_todo(
+            "Done",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     todo.completed_at = Some(at(25 * 60));
     fixture.core.update_todo(&mut todo).unwrap();

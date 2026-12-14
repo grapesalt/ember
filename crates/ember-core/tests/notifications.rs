@@ -6,7 +6,7 @@ use std::sync::mpsc::Receiver;
 
 use common::Fixture;
 use ember_core::{
-    ActiveHours, Date, Notification, Priority, Settings, Time, Todo,
+    ActiveHours, Date, Notification, Priority, Settings, Time, Todo, TodoKind,
 };
 
 const TODAY: Date = Date::constant(2026, 1, 1);
@@ -41,6 +41,7 @@ fn due_at(fixture: &Fixture, title: &str, hour: i8, minute: i8) -> Todo {
             Some(TODAY),
             Some(Time::constant(hour, minute, 0, 0)),
             Priority::Later,
+            TodoKind::Manual,
         )
         .unwrap()
 }
@@ -125,7 +126,14 @@ fn missed_and_untimed_todos_are_not_announced_as_due() {
     due_at(&fixture, "Call", 9, 30);
     fixture
         .core
-        .create_todo("Tidy", None, Some(TODAY), None, Priority::Later)
+        .create_todo(
+            "Tidy",
+            None,
+            Some(TODAY),
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     // The computer is off until the half hour after 09:30 has gone.
     fixture.advance(90);

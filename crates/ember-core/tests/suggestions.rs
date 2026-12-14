@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fixture, at};
-use ember_core::{Priority, Suggestion, TaskKind};
+use ember_core::{Priority, Suggestion, TaskKind, TodoKind};
 
 fn titles(suggestions: &[Suggestion]) -> Vec<&str> {
     suggestions
@@ -48,11 +48,25 @@ fn unfinished_todos_are_suggested_with_their_id() {
     let fixture = Fixture::new();
     let todo = fixture
         .core
-        .create_todo("Pay rent", None, None, None, Priority::Later)
+        .create_todo(
+            "Pay rent",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     let mut done = fixture
         .core
-        .create_todo("Pay tax", None, None, None, Priority::Later)
+        .create_todo(
+            "Pay tax",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     done.completed_at = Some(at(0));
     fixture.core.update_todo(&mut done).unwrap();
@@ -71,7 +85,14 @@ fn a_todo_comes_before_an_earlier_task_with_the_same_title() {
     earlier(&fixture, "Pay food", 10);
     let todo = fixture
         .core
-        .create_todo("Pay Rent", None, None, None, Priority::Later)
+        .create_todo(
+            "Pay Rent",
+            None,
+            None,
+            None,
+            Priority::Later,
+            TodoKind::Manual,
+        )
         .unwrap();
     let found = fixture.core.suggest("pay", 10).unwrap();
     assert_eq!(titles(&found), ["Pay Rent", "Pay food"]);
@@ -88,7 +109,7 @@ fn todos_are_ordered_by_priority_when_matches_are_equal() {
     ] {
         fixture
             .core
-            .create_todo(title, None, None, None, priority)
+            .create_todo(title, None, None, None, priority, TodoKind::Manual)
             .unwrap();
     }
     let found = fixture.core.suggest("", 10).unwrap();
