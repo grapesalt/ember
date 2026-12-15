@@ -15,9 +15,9 @@ Ember is a cross-platform, no-account system-tray productivity app that tracks t
 
 ### Essential Features
 
-- Two global hotkeys by default: one opens the quick launcher, the other opens the command palette. An optional third hotkey stops the timer without opening a window
+- One global hotkey by default opens the quick launcher. Optional hotkeys, with no default, open the launcher with the commands showing, or stop the timer without opening a window
 - Quick launcher: type a task name to start it, with autocomplete of previous task names
-- Command palette: type `/` in the launcher (or use the command palette hotkey) for commands such as stop, push back, mark done, stats and settings
+- Command palette: type `/` in the launcher (or use the optional command palette hotkey) for commands such as stop, push back, mark done, stats and settings
 - Live running timer in the tray
 - Add to-dos in natural language, including times and repeating tasks
 - Simple priority levels (Now / Next / Later)
@@ -89,7 +89,7 @@ At the beginning of the project various constraints had to be respected within t
 | Releases follow Semantic Versioning                                                        | Users can tell what kind of change a release contains, and data migrations can be tied to versions |
 | Database schema changes are made only through versioned migrations, never by hand          | Reproducible schema, and user data is safely upgraded between versions                             |
 | Records use unique IDs (UUIDs), and timestamps are stored in UTC with a last-modified time | Keeps a future sync feature possible without redesigning storage                                   |
-| Modules interact through defined interfaces                                                | Keeps parts swappable, especially the platform-specific code (tray, hotkeys, notifications)        |
+| Modules interact through defined interfaces                                                | Keeps parts swappable, especially the platform-specific code (tray, hotkeys, sleep and wake)       |
 | Platform-specific code is isolated in a platform layer                                     | Differences between macOS and Windows stay in one place                                            |
 | Secrets (signing keys, notarization credentials) never go in the repo                      | Required for signed releases on macOS and Windows, and matters even more when the source is public |
 | Everything should be thoroughly documented. Major decisions are recorded as short ADRs     | Readable by both humans and AI assistants                                                          |

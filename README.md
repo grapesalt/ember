@@ -19,9 +19,9 @@ Ember runs on macOS and Windows.
 
 For an in-depth look, see [`docs/design.md`](./docs/design.md). In short, the project has three parts: the UI, the core and the platform layer.
 
-1. **UI**: what users interact with. Built with GPUI, it provides the quick launcher, the command palette, the overview window and the tray.
+1. **UI**: what users interact with. Built with GPUI, it provides the quick launcher, the command palette, the overview window and the tray, and it shows the core's notifications.
 2. **Core**: the logic behind everything, such as storing data, handling user input, tracking time and stats. It is platform-agnostic.
-3. **Platform**: everything OS-specific, such as global hotkeys, the tray, notifications and sleep/wake handling.
+3. **Platform**: everything OS-specific, such as global hotkeys, the tray and sleep/wake handling.
 
 ## Structure
 
