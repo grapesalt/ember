@@ -163,6 +163,10 @@ pub trait Platform {
 
     /// Removes the binding of `id`, if it has one.
     fn unbind_hotkey(&self, id: HotkeyId);
+
+    /// Where the tray icon is on screen right now, so that a window can be
+    /// placed under it without waiting for a click. `None` if it has no place.
+    fn tray_rect(&self) -> Option<Rect>;
 }
 
 /// The platform of this operating system.
@@ -192,6 +196,10 @@ impl Platform for Unsupported {
     }
 
     fn unbind_hotkey(&self, _: HotkeyId) {
+        match self.0 {}
+    }
+
+    fn tray_rect(&self) -> Option<Rect> {
         match self.0 {}
     }
 }

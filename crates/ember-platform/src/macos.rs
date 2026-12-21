@@ -18,7 +18,8 @@ use objc2_foundation::{NSNotification, NSObjectProtocol};
 use crate::hotkey::Hotkeys;
 use crate::tray::Tray;
 use crate::{
-    Event, Events, Hotkey, HotkeyError, HotkeyId, Icon, Platform, StartError,
+    Event, Events, Hotkey, HotkeyError, HotkeyId, Icon, Platform, Rect,
+    StartError,
 };
 
 /// The tray icon and hotkeys are one set for the whole process.
@@ -132,5 +133,9 @@ impl Platform for MacPlatform {
 
     fn unbind_hotkey(&self, id: HotkeyId) {
         self.hotkeys.unbind(id);
+    }
+
+    fn tray_rect(&self) -> Option<Rect> {
+        self.tray.rect(scale())
     }
 }

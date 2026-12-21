@@ -6,12 +6,53 @@ Ember is a simple system-tray app that tracks the time you spend on tasks and do
 
 ## Features
 
-- **Start from anywhere.** A global hotkey opens a quick launcher. Type a task name and press Enter to start the timer.
-- **Command palette.** Type `/` in the launcher for commands such as stop, push back, mark done, stats and settings.
-- **Natural language.** Write things like "jog every day at 5pm" and Ember understands.
-- **No pressure.** No overdue warnings, streaks or guilt. A missed task just moves to the next available slot.
-- **Stats at a glance.** A heatmap of tracked hours and a calendar of completed tasks.
-- **Local and private.** No account, works offline, and your data stays on your device.
+### Start from anywhere
+
+A global hotkey opens the launcher over whatever you are doing. Type a task name and press Enter, and the timer starts.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/launcher-dark.png">
+  <img src="./docs/images/screenshots/launcher-light.png" alt="The launcher" width="480">
+</picture>
+
+### Commands
+
+Type `/` in the launcher for commands: stop the timer, push a task back, add or complete a to-do, edit a tracked time, export your data, or jump to stats and settings.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/commands-dark.png">
+  <img src="./docs/images/screenshots/commands-light.png" alt="The command palette" width="480">
+</picture>
+
+### Your day in the tray
+
+Click the tray icon for the current task, its timer and today's to-dos. Upcoming to-dos are one arrow away, and repeating to-dos come back on their own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/today-dark.png">
+  <img src="./docs/images/screenshots/today-light.png" alt="Home: the timer and today's to-dos" width="300">
+</picture>
+
+### No pressure
+
+No overdue warnings, streaks or guilt. A missed to-do just moves to the next available slot.
+
+### Stats at a glance
+
+A calendar shows how much you tracked each day, with the tasks of any day below it. Trends show the month, your busiest hours and a heatmap of the last 18 weeks.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/history-dark.png">
+  <img src="./docs/images/screenshots/history-light.png" alt="Stats: a month calendar and the tasks of a day" width="300">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/trends-dark.png">
+  <img src="./docs/images/screenshots/trends-light.png" alt="Stats: monthly trends and a heatmap of the last 18 weeks" width="300">
+</picture>
+
+### Local and private
+
+No account, works offline, and your data stays on your device.
 
 Ember runs on macOS and Windows.
 

@@ -25,6 +25,19 @@ fn image(icon: &Icon) -> Result<tray_icon::Icon, StartError> {
 }
 
 impl Tray {
+    /// Where the icon is, in points. `scale` is the number of physical pixels
+    /// in a point. It must run on the main thread.
+    pub(crate) fn rect(&self, scale: f64) -> Option<Rect> {
+        let rect = self.0.rect()?;
+        Some(Rect::from_physical(
+            rect.position.x,
+            rect.position.y,
+            f64::from(rect.size.width),
+            f64::from(rect.size.height),
+            scale,
+        ))
+    }
+
     /// Shows the tray icon. A left click is sent as [`Event::TrayClicked`],
     /// with the icon's position in points, which `scale` converts from the
     /// physical pixels the tray reports. It may run on any thread.
