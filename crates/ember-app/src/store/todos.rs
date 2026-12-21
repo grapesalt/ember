@@ -73,7 +73,7 @@ impl Store {
                     self.say("Can't reopen it, the next one has changed", cx)
                 }
                 result => {
-                    log(result);
+                    self.attempt(result, cx);
                 }
             }
         }
@@ -101,14 +101,17 @@ impl Store {
 
     /// Adds a to-do for today.
     pub fn add_todo(&mut self, title: &str, cx: &mut Context<Self>) {
-        log(self.core.create_todo(
-            title,
-            None,
-            Some(self.today()),
-            None,
-            Priority::default(),
-            TodoKind::Manual,
-        ));
+        self.attempt(
+            self.core.create_todo(
+                title,
+                None,
+                Some(self.today()),
+                None,
+                Priority::default(),
+                TodoKind::Manual,
+            ),
+            cx,
+        );
         self.changed(cx);
     }
 
@@ -126,14 +129,17 @@ impl Store {
         cx: &mut Context<Self>,
     ) {
         let kind = parsed.repeat.map_or(TodoKind::Manual, TodoKind::Repeating);
-        log(self.core.create_todo(
-            &parsed.title,
-            None,
-            parsed.date,
-            parsed.time,
-            Priority::default(),
-            kind,
-        ));
+        self.attempt(
+            self.core.create_todo(
+                &parsed.title,
+                None,
+                parsed.date,
+                parsed.time,
+                Priority::default(),
+                kind,
+            ),
+            cx,
+        );
         self.changed(cx);
     }
 
@@ -218,7 +224,7 @@ impl Store {
                 .position(|priority| *priority == todo.priority)
                 .unwrap_or(0);
             todo.priority = PRIORITIES[(at + 1) % PRIORITIES.len()];
-            log(self.core.update_todo(&mut todo));
+            self.attempt(self.core.update_todo(&mut todo), cx);
         }
         self.changed(cx);
     }
@@ -234,7 +240,7 @@ impl Store {
             let (date, time) = self.pushed_back(&todo);
             todo.due_date = Some(date);
             todo.due_time = time;
-            log(self.core.update_todo(&mut todo));
+            self.attempt(self.core.update_todo(&mut todo), cx);
         }
         self.changed(cx);
     }
@@ -314,7 +320,7 @@ impl Store {
     /// Deletes the pending to-do now.
     pub fn commit_delete(&mut self, cx: &mut Context<Self>) {
         if let Some(pending) = self.pending_delete.take() {
-            log(self.core.delete_todo(pending.id, pending.scope));
+            self.attempt(self.core.delete_todo(pending.id, pending.scope), cx);
             self.changed(cx);
         }
     }

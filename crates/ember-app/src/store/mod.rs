@@ -69,6 +69,23 @@ fn log<T>(result: Result<T>) -> Option<T> {
 }
 
 impl Store {
+    /// Like [`log`], and also tells the user what went wrong, for something
+    /// they asked for.
+    fn attempt<T>(
+        &mut self,
+        result: Result<T>,
+        cx: &mut Context<Self>,
+    ) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(error) => {
+                eprintln!("Ember: {error}");
+                self.say(&error.to_string(), cx);
+                None
+            }
+        }
+    }
+
     pub fn new(core: Rc<Core>, tray: Rc<dyn Platform>) -> Self {
         let now = Timestamp::now();
         let flag = |name: &str, default: bool| {

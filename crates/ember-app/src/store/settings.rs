@@ -42,9 +42,11 @@ impl Store {
 
     /// Writes a setting down, and applies it.
     pub fn set_flag(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
-        log(self
-            .core
-            .set_app_setting(name, Some(if on { "true" } else { "false" })));
+        self.attempt(
+            self.core
+                .set_app_setting(name, Some(if on { "true" } else { "false" })),
+            cx,
+        );
         match name {
             "pause_when_asleep" => self.pause_when_asleep = on,
             "move_missed" => self.move_missed = on,
@@ -157,12 +159,12 @@ impl Store {
         crate::scale::set((scale * 20.).round() / 20.);
         let now = crate::scale::get();
         let text = ((now - 1.).abs() > f32::EPSILON).then(|| now.to_string());
-        log(self.core.set_app_setting("scale", text.as_deref()));
+        self.attempt(self.core.set_app_setting("scale", text.as_deref()), cx);
         cx.notify();
     }
 
     pub fn set_theme(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
-        log(self.core.set_app_setting("theme", Some(mode.name())));
+        self.attempt(self.core.set_app_setting("theme", Some(mode.name())), cx);
         self.theme = mode;
         cx.notify();
     }
@@ -181,9 +183,13 @@ impl Store {
             .bind_hotkey(HotkeyId::Launcher, &hotkey)
             .map_err(|error| error.to_string())?;
         let text = hotkey.to_string();
-        log(self
-            .core
-            .set_app_setting(HotkeyId::Launcher.setting_name(), Some(&text)));
+        self.attempt(
+            self.core.set_app_setting(
+                HotkeyId::Launcher.setting_name(),
+                Some(&text),
+            ),
+            cx,
+        );
         self.launcher_key = text;
         cx.notify();
         Ok(())

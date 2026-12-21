@@ -9,7 +9,7 @@ use super::*;
 impl Store {
     /// Deletes every to-do, task and setting, and goes back to the defaults.
     pub fn delete_all(&mut self, cx: &mut Context<Self>) {
-        log(self.core.delete_all_data());
+        self.attempt(self.core.delete_all_data(), cx);
         self.pause_when_asleep = true;
         self.move_missed = true;
         self.notifications = true;

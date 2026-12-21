@@ -188,7 +188,7 @@ impl Store {
     /// Deletes tracked tasks.
     pub fn delete_tasks(&mut self, ids: &[Uuid], cx: &mut Context<Self>) {
         for id in ids {
-            log(self.core.delete_task(*id));
+            self.attempt(self.core.delete_task(*id), cx);
         }
         self.changed(cx);
     }

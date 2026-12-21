@@ -138,7 +138,7 @@ impl Store {
 
     /// Starts a task with the typed title.
     pub fn start_text(&mut self, title: &str, cx: &mut Context<Self>) {
-        log(self.core.create_task(title, None));
+        self.attempt(self.core.create_task(title, None), cx);
         self.changed(cx);
     }
 
@@ -149,23 +149,25 @@ impl Store {
         cx: &mut Context<Self>,
     ) {
         match suggestion.todo_id {
-            Some(id) => log(self.core.start_associated_task(id)).map(drop),
-            None => {
-                log(self.core.create_task(&suggestion.title, None)).map(drop)
-            }
+            Some(id) => self
+                .attempt(self.core.start_associated_task(id), cx)
+                .map(drop),
+            None => self
+                .attempt(self.core.create_task(&suggestion.title, None), cx)
+                .map(drop),
         };
         self.changed(cx);
     }
 
     pub fn start_todo(&mut self, id: Uuid, cx: &mut Context<Self>) {
-        log(self.core.start_associated_task(id));
+        self.attempt(self.core.start_associated_task(id), cx);
         self.changed(cx);
     }
 
     /// Starts the task that ran last again.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
         if let Some(id) = self.last.as_ref().map(|task| task.task_id) {
-            log(self.core.resume_task(id));
+            self.attempt(self.core.resume_task(id), cx);
         }
         self.changed(cx);
     }
@@ -176,13 +178,13 @@ impl Store {
         if self.resume_last {
             self.resume(cx);
         } else {
-            log(self.core.create_task("Untitled", None));
+            self.attempt(self.core.create_task("Untitled", None), cx);
             self.changed(cx);
         }
     }
 
     pub fn stop(&mut self, cx: &mut Context<Self>) {
-        log(self.core.stop_task());
+        self.attempt(self.core.stop_task(), cx);
         self.changed(cx);
     }
 
@@ -202,12 +204,12 @@ impl Store {
             match task.todo_id.and_then(|id| self.todo(id).cloned()) {
                 Some(mut todo) => {
                     todo.todo_title = title.to_owned();
-                    log(self.core.update_todo(&mut todo));
+                    self.attempt(self.core.update_todo(&mut todo), cx);
                 }
                 None => {
                     let mut task = task;
                     task.task_title = title.to_owned();
-                    log(self.core.edit_task(&mut task));
+                    self.attempt(self.core.edit_task(&mut task), cx);
                 }
             }
         }
