@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "ember-app"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "dirs 7.0.0",
  "ember-core",
@@ -1098,13 +1098,14 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "jiff 1.1.1",
+ "logos",
  "unicode-segmentation",
  "zip",
 ]
 
 [[package]]
 name = "ember-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "csv",
  "jiff 1.1.1",
@@ -1117,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "ember-platform"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "async-channel",
  "block2 0.6.2",
@@ -1365,6 +1366,12 @@ dependencies = [
  "futures-sink",
  "spin 0.9.9",
 ]
+
+[[package]]
+name = "fnv"
+version = "1.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foldhash"
@@ -3056,6 +3063,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "logos"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43aa7fd33c3475f72ae40d32be4e4b317123328ccd0d82bc6e5d201255b43a2b"
+dependencies = [
+ "logos-derive",
+]
+
+[[package]]
+name = "logos-codegen"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b90b35c1a21797fd0906d863686fb868f7320207e4181c0806ed35492a8524a"
+dependencies = [
+ "fnv",
+ "proc-macro2",
+ "quote",
+ "regex-automata",
+ "regex-syntax",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "logos-derive"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b915f4c80ef3d8d1108ceb52f698129f02f7d9c1b30b82b2c57b7aa391b4735"
+dependencies = [
+ "logos-codegen",
 ]
 
 [[package]]

@@ -15,6 +15,15 @@ A global hotkey opens the launcher over whatever you are doing. Type a task name
   <img src="./docs/images/screenshots/launcher-light.png" alt="The launcher" width="480">
 </picture>
 
+### Plain words
+
+Add a date, a time or a repeat to what you type, such as `call mum tomorrow at 5pm` or `jog every day at 5pm`, and Ember adds a to-do instead of starting a timer. The first row shows what it understood before you press Enter. Text without any of them starts a task, as before.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/screenshots/launcher-todo-dark.png">
+  <img src="./docs/images/screenshots/launcher-todo-light.png" alt="The launcher adding a repeating to-do" width="480">
+</picture>
+
 ### Commands
 
 Type `/` in the launcher for commands: stop the timer, push a task back, add or complete a to-do, edit a tracked time, export your data, or jump to stats and settings.
@@ -60,7 +69,7 @@ Ember runs on macOS and Windows.
 
 For an in-depth look, see [`docs/design.md`](./docs/design.md). In short, the project has three parts: the UI, the core and the platform layer.
 
-1. **UI**: what users interact with. Built with GPUI, it provides the quick launcher, the command palette, the overview window and the tray, and it shows the core's notifications.
+1. **App**: what users interact with. Built with GPUI, it provides the quick launcher, the command palette, the overview window and the tray, and it shows the core's notifications.
 2. **Core**: the logic behind everything, such as storing data, handling user input, tracking time and stats. It is platform-agnostic.
 3. **Platform**: everything OS-specific, such as global hotkeys, the tray and sleep/wake handling.
 

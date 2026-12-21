@@ -6,6 +6,7 @@ mod format;
 mod input;
 mod launcher;
 mod panel;
+mod parser;
 mod scale;
 mod screens;
 mod store;

@@ -74,7 +74,7 @@ enum Pick {
 
 /// One line of the list.
 enum Row {
-    /// Start a task with what is typed.
+    /// Start a task, or add a to-do, with what is typed.
     Start,
     /// Start a suggested task.
     Task(Suggestion),
@@ -104,7 +104,8 @@ impl Launcher {
         cx: &mut Context<Self>,
     ) -> Self {
         let theme = store.read(cx).theme.theme(window.appearance());
-        let input = cx.new(|cx| TextInput::new(cx, theme, 22., "Start a task"));
+        let input = cx
+            .new(|cx| TextInput::new(cx, theme, 22., "Start a task or to-do"));
         let focus = input.read(cx).focus_handle(cx);
         cx.subscribe_in(&input, window, |this, _, _: &Changed, window, cx| {
             this.refresh(window, cx);
@@ -215,7 +216,12 @@ impl Launcher {
                 if title.is_empty() {
                     return;
                 }
-                store.update(cx, |store, cx| store.start_text(title, cx));
+                let parsed = store.read(cx).parse(title);
+                if parsed.is_todo() {
+                    store.update(cx, |store, cx| store.add_parsed(&parsed, cx));
+                } else {
+                    store.update(cx, |store, cx| store.start_text(title, cx));
+                }
             }
             Some(Row::Task(suggestion)) => {
                 store.update(cx, |store, cx| {
@@ -380,14 +386,32 @@ impl Render for Launcher {
         let list = div().flex().flex_col().py(px(6.)).children(
             self.rows.iter().enumerate().map(|(at, line)| {
                 let item = match line {
-                    Row::Start => row(at)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(if text.trim().is_empty() {
-                            "Start a task".to_owned()
+                    Row::Start => {
+                        let parsed = self.store.read(cx).parse(text.trim());
+                        let (label, meta) = if text.trim().is_empty() {
+                            ("Start a task or to-do".to_owned(), String::new())
+                        } else if parsed.is_todo() {
+                            (
+                                format!("Add to-do “{}”", parsed.title),
+                                Store::describe(&parsed),
+                            )
                         } else {
-                            format!("Start “{}”", text.trim())
-                        })
-                        .child(enter(at)),
+                            (format!("Start “{}”", text.trim()), String::new())
+                        };
+                        row(at)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(label)
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(12.))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(theme.mute)
+                                    .child(meta)
+                                    .child(enter(at)),
+                            )
+                    }
                     Row::Task(suggestion) => {
                         let meta = totals
                             .get(&suggestion.title.to_lowercase())

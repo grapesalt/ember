@@ -172,6 +172,7 @@ the right.
 | **Context menu**<br>Right click on a to-do. | <img src="images/screenshots/menu-light.png" width="210"> | <img src="images/screenshots/menu-dark.png" width="210"> |
 | **Delete dialog**<br>Asks before every delete. | <img src="images/screenshots/delete-light.png" width="210"> | <img src="images/screenshots/delete-dark.png" width="210"> |
 | **Launcher**<br>Type a task name and press Enter to start its timer. | <img src="images/screenshots/launcher-light.png" width="210"> | <img src="images/screenshots/launcher-dark.png" width="210"> |
+| **Launcher, to-do**<br>A date, time or repeat adds a to-do, and the row shows what it found. | <img src="images/screenshots/launcher-todo-light.png" width="210"> | <img src="images/screenshots/launcher-todo-dark.png" width="210"> |
 | **Commands**<br>`/` lists the commands. | <img src="images/screenshots/commands-light.png" width="210"> | <img src="images/screenshots/commands-dark.png" width="210"> |
 | **Welcome**<br>First run, with the Ember mark, a serif title and two short tips. | <img src="images/screenshots/welcome-light.png" width="210"> | <img src="images/screenshots/welcome-dark.png" width="210"> |
 | **Empty Home**<br>Nothing planned. | <img src="images/screenshots/empty-today-light.png" width="210"> | <img src="images/screenshots/empty-today-dark.png" width="210"> |
@@ -181,6 +182,10 @@ the right.
 
 - **Launcher:** the hotkey (default Super+Alt+Enter) opens it. It closes when the user is
   done, or when another window is clicked.
+- **Plain words:** the launcher's first row reads what is typed. Plain text starts a task
+  ("Start “write report”"). Text with a date, a time or a repeat adds a to-do instead ("Add
+  to-do “call mum”"), and the row shows the date, time and repeat it found on its right, so a
+  wrong reading is seen before Enter. Enter on a to-do does not start a timer.
 - **Stopping the timer:** the button switches to play and the tray shows "Paused". The
   running state is carried by the button and the live clock, with no status label.
 - **Deleting:** every delete asks "are you sure" in a confirm dialog. Deleting a to-do then

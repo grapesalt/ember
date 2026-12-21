@@ -12,5 +12,6 @@ ember-platform = { version = "0.1.0", path = "../ember-platform" }
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit"] }
 jiff = "1.1.1"
+logos = "0.16.2"
 unicode-segmentation = "1.14.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

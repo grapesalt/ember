@@ -71,6 +71,47 @@ impl Store {
         self.changed(cx);
     }
 
+    /// What typed text means: a to-do with a date, time or repeat, or else the
+    /// name of a task.
+    pub fn parse(&self, text: &str) -> crate::parser::Parsed {
+        let now = self.zone.to_datetime(self.now);
+        crate::parser::parse(text, now)
+    }
+
+    /// Adds the to-do that typed text stands for.
+    pub fn add_parsed(
+        &mut self,
+        parsed: &crate::parser::Parsed,
+        cx: &mut Context<Self>,
+    ) {
+        let kind = parsed.repeat.map_or(TodoKind::Manual, TodoKind::Repeating);
+        log(self.core.create_todo(
+            &parsed.title,
+            None,
+            parsed.date,
+            parsed.time,
+            Priority::default(),
+            kind,
+        ));
+        self.changed(cx);
+    }
+
+    /// When a parsed to-do is due and how it repeats, as in `Wed, Dec 23 17:00
+    /// · Repeats daily`.
+    pub fn describe(parsed: &crate::parser::Parsed) -> String {
+        let mut parts = Vec::new();
+        if let Some(date) = parsed.date {
+            let mut when = crate::format::date(date);
+            if let Some(time) = parsed.time {
+                when = format!("{when} {}", crate::format::time(time));
+            }
+            parts.push(when);
+        }
+        let kind = parsed.repeat.map_or(TodoKind::Manual, TodoKind::Repeating);
+        parts.extend(super::lists::repeats(kind));
+        parts.join(" · ")
+    }
+
     /// Saves an edited to-do. The failure, in words, is for the form to show.
     pub fn save_todo(
         &mut self,
