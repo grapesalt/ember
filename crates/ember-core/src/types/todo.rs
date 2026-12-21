@@ -183,8 +183,12 @@ impl Core {
     ///
     /// Fails with [`Error::RepeatWithoutDate`] or [`Error::InvalidRepeat`] for a
     /// repeating to-do without a due date or with a bad rule. A finished to-do
-    /// cannot change kind ([`Error::TodoDone`]), and a finished repeating one
-    /// cannot be reopened ([`Error::RepeatDone`]).
+    /// cannot change kind ([`Error::TodoDone`]).
+    ///
+    /// A finished repeating to-do can be reopened while the one created after
+    /// it is untouched: unfinished, without tasks, and still due on the date
+    /// and time the rule gave it. Reopening deletes that one. Otherwise the
+    /// series has moved on, and it fails with [`Error::RepeatDone`].
     pub fn update_todo(&self, todo: &mut Todo) -> Result<Option<Todo>> {
         let (updated, spawned) = self.db.transaction(|| {
             let stored = self.require_todo(todo.todo_id)?;
@@ -200,7 +204,7 @@ impl Core {
                 if todo.completed_at.is_none()
                     && stored.kind != TodoKind::Manual
                 {
-                    return Err(Error::RepeatDone);
+                    self.discard_next(&stored)?;
                 }
             }
             let rescheduled = (todo.due_date, todo.due_time)
@@ -310,7 +314,39 @@ impl Core {
             ..todo.clone()
         };
         self.db.save_todo(&next, now)?;
+        self.db.set_next(todo.todo_id, Some(next.todo_id))?;
         Ok(Some(next))
+    }
+
+    /// Deletes the to-do created when `finished`, a repeating one, was
+    /// completed, so that it can be reopened. Fails with
+    /// [`Error::RepeatDone`] unless that one is untouched.
+    fn discard_next(&self, finished: &Todo) -> Result<()> {
+        let TodoKind::Repeating(repeat) = finished.kind else {
+            return Ok(());
+        };
+        let next = self
+            .db
+            .next_of(finished.todo_id)?
+            .and_then(|id| self.db.todo(id).transpose())
+            .transpose()?
+            .filter(|next| next.completed_at.is_none())
+            .ok_or(Error::RepeatDone)?;
+        if !self.db.tasks_for_todo(next.todo_id)?.is_empty() {
+            return Err(Error::RepeatDone);
+        }
+        // The date the rule gave it when `finished` was completed.
+        let (Some(anchor), time) = self.db.chosen_due(finished.todo_id)? else {
+            return Err(Error::RepeatDone);
+        };
+        let completed = finished.completed_at.ok_or(Error::RepeatDone)?;
+        let day = self.time_zone().to_datetime(completed).date();
+        let expected = repeat.next(anchor, day)?;
+        if self.db.chosen_due(next.todo_id)? != (Some(expected), time) {
+            return Err(Error::RepeatDone);
+        }
+        self.db.delete_todo(next.todo_id, self.now()?)?;
+        self.db.set_next(finished.todo_id, None)
     }
 
     /// Starts a new task for a to-do, with its title and description, stopping

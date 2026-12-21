@@ -247,17 +247,86 @@ fn editing_back_to_one_time_stops_the_repeat() {
 }
 
 #[test]
-fn a_finished_to_do_cannot_change_kind_or_reopen_a_repeat() {
+fn a_finished_to_do_cannot_change_kind() {
     let fixture = Fixture::new();
     let mut todo = repeating(&fixture, TODAY, days(1));
     complete(&fixture, &mut todo);
 
-    let mut changed = todo.clone();
-    changed.kind = TodoKind::Manual;
+    todo.kind = TodoKind::Manual;
     assert!(matches!(
-        fixture.core.update_todo(&mut changed),
+        fixture.core.update_todo(&mut todo),
         Err(Error::TodoDone)
     ));
+}
+
+#[test]
+fn reopening_a_repeat_removes_the_untouched_next_one() {
+    let fixture = Fixture::new();
+    let mut todo = repeating(&fixture, TODAY, days(1));
+    let next = complete(&fixture, &mut todo);
+
+    todo.completed_at = None;
+    assert!(fixture.core.update_todo(&mut todo).unwrap().is_none());
+    assert_eq!(todo.completed_at, None);
+    assert!(fixture.core.todo(next.todo_id).unwrap().is_none());
+    assert_eq!(fixture.core.todos().unwrap().len(), 1);
+
+    // Finishing it again creates a next one again.
+    let again = complete(&fixture, &mut todo);
+    assert_eq!(again.due_date, next.due_date);
+}
+
+#[test]
+fn a_repeat_cannot_be_reopened_once_the_next_one_changed() {
+    let reopen = |change: &dyn Fn(&Fixture, &mut Todo)| {
+        let fixture = Fixture::new();
+        let mut todo = repeating(&fixture, TODAY, days(1));
+        let mut next = complete(&fixture, &mut todo);
+        change(&fixture, &mut next);
+        todo.completed_at = None;
+        let result = fixture.core.update_todo(&mut todo);
+        assert!(matches!(result, Err(Error::RepeatDone)));
+        let stored = fixture.core.todo(todo.todo_id).unwrap().unwrap();
+        assert!(stored.completed_at.is_some());
+    };
+    // Rescheduled.
+    reopen(&|fixture, next| {
+        next.due_date = Some(Date::constant(2026, 1, 5));
+        fixture.core.update_todo(next).unwrap();
+    });
+    // Finished.
+    reopen(&|fixture, next| {
+        next.completed_at = Some(fixture.clock.now());
+        fixture.core.update_todo(next).unwrap();
+    });
+    // Worked on.
+    reopen(&|fixture, next| {
+        fixture.core.start_associated_task(next.todo_id).unwrap();
+    });
+}
+
+#[test]
+fn a_new_title_on_the_next_one_does_not_stop_a_reopen() {
+    let fixture = Fixture::new();
+    let mut todo = repeating(&fixture, TODAY, days(1));
+    let mut next = complete(&fixture, &mut todo);
+    next.todo_title = "Water the ferns".to_owned();
+    fixture.core.update_todo(&mut next).unwrap();
+
+    todo.completed_at = None;
+    fixture.core.update_todo(&mut todo).unwrap();
+    assert!(fixture.core.todo(next.todo_id).unwrap().is_none());
+}
+
+#[test]
+fn a_repeat_whose_next_one_was_deleted_cannot_be_reopened() {
+    let fixture = Fixture::new();
+    let mut todo = repeating(&fixture, TODAY, days(1));
+    let next = complete(&fixture, &mut todo);
+    fixture
+        .core
+        .delete_todo(next.todo_id, DeleteScope::Series)
+        .unwrap();
 
     todo.completed_at = None;
     assert!(matches!(

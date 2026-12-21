@@ -155,6 +155,24 @@ impl Db {
         Ok(())
     }
 
+    /// The to-do created when a repeating one was finished, if it still
+    /// exists.
+    pub(crate) fn next_of(&self, id: Uuid) -> Result<Option<Uuid>> {
+        Ok(self.connection.query_row(
+            "SELECT next_id FROM todo WHERE todo_id = ?1",
+            [id],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub(crate) fn set_next(&self, id: Uuid, next: Option<Uuid>) -> Result<()> {
+        self.connection.execute(
+            "UPDATE todo SET next_id = ?2 WHERE todo_id = ?1",
+            params![id, next],
+        )?;
+        Ok(())
+    }
+
     pub(crate) fn delete_todo(&self, id: Uuid, now: Timestamp) -> Result<()> {
         // Unlink first, so the tasks record when they changed.
         self.connection.execute(

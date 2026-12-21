@@ -2,7 +2,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use ember_core::{
-    Date, DeleteScope, Priority, Repeat, Time, Timestamp, Todo, TodoKind, Uuid,
+    Date, DeleteScope, Error, Priority, Repeat, Time, Timestamp, Todo,
+    TodoKind, Uuid,
 };
 use gpui::Context;
 
@@ -20,6 +21,20 @@ pub struct PendingDelete {
     /// Which delete it is, so an old timer cannot commit a newer one.
     token: u64,
 }
+
+/// How long a message stays.
+const NOTICE_FOR: Duration = Duration::from_secs(4);
+
+/// A message for the user, such as why something did not happen.
+#[derive(Clone)]
+pub struct Notice {
+    pub message: String,
+    /// Which message it is, so an old timer cannot clear a newer one.
+    token: u64,
+}
+
+/// Counts the messages.
+static NOTICES: AtomicU64 = AtomicU64::new(0);
 
 /// Counts the deletes, to tell one from the next.
 static DELETES: AtomicU64 = AtomicU64::new(0);
@@ -53,9 +68,35 @@ impl Store {
                 Some(_) => None,
                 None => Some(Timestamp::now()),
             };
-            log(self.core.update_todo(&mut todo));
+            match self.core.update_todo(&mut todo) {
+                Err(Error::RepeatDone) => {
+                    self.say("Can't reopen it, the next one has changed", cx)
+                }
+                result => {
+                    log(result);
+                }
+            }
         }
         self.changed(cx);
+    }
+
+    /// Shows a short message over the panel for a few seconds.
+    pub fn say(&mut self, message: &str, cx: &mut Context<Self>) {
+        let token = NOTICES.fetch_add(1, Ordering::Relaxed);
+        self.notice = Some(Notice {
+            message: message.to_owned(),
+            token,
+        });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(NOTICE_FOR).await;
+            let _ = this.update(cx, |store, cx| {
+                if store.notice.as_ref().is_some_and(|n| n.token == token) {
+                    store.notice = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// Adds a to-do for today.

@@ -269,6 +269,12 @@ impl Render for Panel {
                                 undo_bar(theme, &pending.title, all, cx)
                             },
                         ))
+                        .children(store.notice.as_ref().map(|notice| {
+                            crate::components::notice(
+                                theme,
+                                notice.message.clone(),
+                            )
+                        }))
                         .children(
                             self.menu.as_ref().map(|menu| {
                                 context_menu(theme, menu, store, cx)

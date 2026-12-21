@@ -21,6 +21,9 @@ CREATE TABLE todo (
     chosen_time  TEXT,
     -- How the to-do repeats, such as `days:7` or `months:1:31`, if it does.
     repeat       TEXT,
+    -- The to-do created when this repeating one was finished, if it still
+    -- exists.
+    next_id      BLOB REFERENCES todo (todo_id) ON DELETE SET NULL,
     priority     INTEGER NOT NULL CHECK (priority IN (0, 1, 2)),
     deferred     INTEGER NOT NULL CHECK (deferred >= 0),
     completed_at INTEGER,

@@ -40,3 +40,25 @@ pub fn undo(theme: Theme, message: String, on_undo: Handler) -> Div {
                 ),
         )
 }
+
+/// Says something that needs no answer.
+pub fn notice(theme: Theme, message: String) -> Div {
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .p(px(14.))
+        .child(
+            div()
+                .occlude()
+                .px(px(18.))
+                .py(px(12.))
+                .rounded(px(8.))
+                .bg(theme.bg)
+                .border_1()
+                .border_color(theme.line)
+                .text_size(px(13.))
+                .child(message),
+        )
+}

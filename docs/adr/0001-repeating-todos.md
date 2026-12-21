@@ -29,7 +29,7 @@ In short, the next date is the first one on the schedule that is later than both
 
 **Deleting asks for a scope.** `delete_todo(id, DeleteScope)`: `Occurrence` creates the next to-do first, which skips one, and `Series` only deletes, which ends the repeat. Finished and one-time to-dos never create a next one.
 
-**A finished repeating to-do cannot be reopened**, and a finished to-do cannot change kind, because its successor already exists.
+**A finished repeating to-do can be reopened while its successor is untouched.** Finishing it records the successor in a nullable `next_id` column. Reopening deletes the successor, so there is still one unfinished to-do in the series. The successor counts as untouched while it is unfinished, has no tasks, and is still due on the date and time the rule gave it. A new title or priority does not matter. Otherwise reopening fails with `RepeatDone`, because the series has moved on. A finished to-do still cannot change kind.
 
 **Storage is one nullable `repeat` text column**, such as `days:7` or `months:1:31`.
 

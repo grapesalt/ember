@@ -75,9 +75,11 @@ pub enum Error {
     /// A repeat rule has a zero interval or a day outside 1 to 31.
     #[error("The repeat rule is invalid.")]
     InvalidRepeat,
-    /// A finished repeating to-do cannot be reopened, since the next one has
-    /// been created.
-    #[error("A finished repeating to-do cannot be reopened.")]
+    /// A finished repeating to-do cannot be reopened once the next one has
+    /// been changed, finished or worked on.
+    #[error(
+        "The next one of this repeating to-do has changed, so it cannot be reopened."
+    )]
     RepeatDone,
     /// A task cannot be started or resumed for a finished to-do, and its kind
     /// cannot be changed.

@@ -14,7 +14,7 @@ mod tracking;
 
 pub use lists::ListRow;
 pub use platform::SystemClock;
-pub use todos::{PendingDelete, TodoEdit};
+pub use todos::{Notice, PendingDelete, TodoEdit};
 pub use tracking::Away;
 
 use std::rc::Rc;
@@ -41,6 +41,8 @@ pub struct Store {
     today_tasks: Vec<Task>,
     pub away: Option<Away>,
     pub pending_delete: Option<PendingDelete>,
+    /// A message shown for a few seconds.
+    pub notice: Option<Notice>,
     pub pause_when_asleep: bool,
     pub move_missed: bool,
     pub notifications: bool,
@@ -84,6 +86,7 @@ impl Store {
             today_tasks: Vec::new(),
             away: None,
             pending_delete: None,
+            notice: None,
             pause_when_asleep: flag("pause_when_asleep", true),
             move_missed: flag("move_missed", true),
             notifications: flag("notifications", true),
