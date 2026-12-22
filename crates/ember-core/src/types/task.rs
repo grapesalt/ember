@@ -76,6 +76,32 @@ impl Core {
         })
     }
 
+    /// Sets a finished task running again with its original start time, so the
+    /// time since it ended counts toward it. Stops any other running task.
+    ///
+    /// Fails with [`Error::OverlappingTimes`] if anything but away time was
+    /// recorded after the task ended, and with [`Error::TodoDone`] if its
+    /// to-do is finished. A running task is returned unchanged.
+    pub fn reopen_task(&self, id: Uuid) -> Result<Task> {
+        self.db.transaction(|| {
+            let mut task = self.require_task(id)?;
+            if self.todo_is_done(&task)? {
+                return Err(Error::TodoDone);
+            }
+            let Some(end) = task.end_time else {
+                return Ok(task);
+            };
+            let now = self.now()?;
+            self.end_running_task()?;
+            self.trim_away_time(Some(id), end, now, now)?;
+            task.end_time = None;
+            self.save_revision(&mut task)?;
+            self.db.set_heartbeat(now)?;
+            self.db.set_suspended_task(None)?;
+            Ok(task)
+        })
+    }
+
     /// Adds a finished task for time that was not tracked. A running task is
     /// not affected.
     ///

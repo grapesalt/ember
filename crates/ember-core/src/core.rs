@@ -8,8 +8,8 @@
 use std::ffi::OsString;
 use std::fs::{File, TryLockError};
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::mpsc::Sender;
+use std::sync::{Mutex, PoisonError};
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -25,6 +25,9 @@ pub struct Core {
     pub(crate) db: Db,
     clock: Box<dyn Clock>,
     pub(crate) notifier: Mutex<Option<Sender<Notification>>>,
+    /// The task that was running when the application last exited without
+    /// [`Core::close`], until [`Core::recovered`] hands it over.
+    recovered: Mutex<Option<Task>>,
     /// Held until the core is dropped. Declared last, so the database closes
     /// before the lock is released.
     _lock: Option<File>,
@@ -37,9 +40,11 @@ impl Core {
     /// beside the database, named after it with `.lock` added, and opening the
     /// database again fails with [`Error::AlreadyOpen`].
     ///
-    /// A task that was running when the application last exited is ended at the
-    /// last heartbeat and continued in a new task. A suspended task is continued
-    /// too.
+    /// A task that was still running when the application last exited, because
+    /// it crashed or was killed, is ended at the last heartbeat. It is not
+    /// continued, and the time since is not recorded as away: the application
+    /// was closed, not the person. A task suspended for sleep is treated the
+    /// same. [`Core::recovered`] returns it, so the user can decide what to do.
     pub fn open(
         path: impl AsRef<Path>,
         clock: impl Clock + 'static,
@@ -50,24 +55,51 @@ impl Core {
             db: Db::open(path)?,
             clock: Box::new(clock),
             notifier: Mutex::new(None),
+            recovered: Mutex::new(None),
             _lock: lock,
         };
-        core.db.transaction(|| {
-            match core.db.running_task()? {
-                Some(running) => {
-                    let end = match core.db.heartbeat()? {
-                        Some(last) => last,
-                        None => core.now()?,
-                    };
-                    core.interrupt(running, end)?;
-                }
-                None => {
-                    core.resume_suspended()?;
-                }
+        let recovered = core.db.transaction(|| {
+            if let Some(mut running) = core.db.running_task()? {
+                let end = match core.db.heartbeat()? {
+                    Some(last) => last,
+                    None => core.now()?,
+                };
+                core.end_task_at(&mut running, end)?;
+                core.db.set_suspended_task(None)?;
+                return Ok(Some(running));
             }
-            Ok(())
+            let Some(id) = core.db.suspended_task()? else {
+                return Ok(None);
+            };
+            core.db.set_suspended_task(None)?;
+            core.db.task(id)
         })?;
+        *core
+            .recovered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = recovered;
         Ok(core)
+    }
+
+    /// Ends the running task, if there is one, because the application is
+    /// closing, and returns it. Call this on every way out: quitting, logging
+    /// out and shutting down.
+    ///
+    /// Nothing is running afterwards, so the next [`Core::open`] has nothing to
+    /// recover. A task is only continued by the user starting it again, for
+    /// instance with [`Core::resume_task`].
+    pub fn close(&self) -> Result<Option<Task>> {
+        self.stop_task()
+    }
+
+    /// The task that was cut short because the application did not close
+    /// cleanly, as it was left: ended at the last heartbeat. It is returned
+    /// once, by the first call after [`Core::open`].
+    pub fn recovered(&self) -> Option<Task> {
+        self.recovered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 
     /// Records that the application is alive.

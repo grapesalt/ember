@@ -135,6 +135,37 @@ impl Store {
         cx.notify();
     }
 
+    /// Ends what is running because Ember is closing. The next start finds
+    /// nothing to recover.
+    pub fn close(&mut self, cx: &mut Context<Self>) {
+        self.commit_delete(cx);
+        log(self.core.close());
+    }
+
+    /// Leaves the task cut short as it is, ended where Ember last heard from it.
+    pub fn leave_recovered(&mut self, cx: &mut Context<Self>) {
+        self.recovered = None;
+        cx.notify();
+    }
+
+    /// Starts the task cut short again, from now. The time Ember was closed
+    /// is not counted.
+    pub fn continue_recovered(&mut self, cx: &mut Context<Self>) {
+        if let Some(task) = self.recovered.take() {
+            self.attempt(self.core.resume_task(task.task_id), cx);
+        }
+        self.changed(cx);
+    }
+
+    /// Keeps the task cut short running with its original start, so the time
+    /// Ember was closed counts toward it.
+    pub fn count_recovered(&mut self, cx: &mut Context<Self>) {
+        if let Some(task) = self.recovered.take() {
+            self.attempt(self.core.reopen_task(task.task_id), cx);
+        }
+        self.changed(cx);
+    }
+
     // Tasks.
 
     /// Starts a task with the typed title.

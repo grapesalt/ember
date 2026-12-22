@@ -44,6 +44,9 @@ pub struct Store {
     todos: Vec<Todo>,
     today_tasks: Vec<Task>,
     pub away: Option<Away>,
+    /// A task that was cut short because Ember did not close cleanly, waiting
+    /// for the user to say what to do about it.
+    pub recovered: Option<Task>,
     pub pending_delete: Option<PendingDelete>,
     /// A message shown for a few seconds.
     pub notice: Option<Notice>,
@@ -113,6 +116,7 @@ impl Store {
             todos: Vec::new(),
             today_tasks: Vec::new(),
             away: None,
+            recovered: None,
             pending_delete: None,
             notice: None,
             pause_when_asleep: flag("pause_when_asleep", true),
@@ -142,6 +146,7 @@ impl Store {
             core,
             tray,
         };
+        store.recovered = store.core.recovered();
         if store.move_missed {
             log(store.core.defer());
         }

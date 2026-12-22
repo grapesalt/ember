@@ -33,7 +33,10 @@ pub fn view(
         .when_some(store.away.as_ref(), |view, away| {
             view.child(self::away(theme, away, cx))
         })
-        .when(store.away.is_none(), |view| {
+        .when_some(store.recovered.as_ref(), |view, task| {
+            view.child(recovered(theme, task, cx))
+        })
+        .when(store.away.is_none() && store.recovered.is_none(), |view| {
             view.child(timer(theme, panel, store, cx))
         })
         .child(switch(theme, page, &names, cx))
@@ -140,6 +143,75 @@ fn timer(
                 )
             },
         )
+}
+
+/// What to do about a task that was running when Ember was not closed
+/// properly.
+fn recovered(
+    theme: Theme,
+    task: &ember_core::Task,
+    cx: &Context<Panel>,
+) -> impl IntoElement {
+    let zone = ember_core::TimeZone::system();
+    let ended = task
+        .end_time
+        .map_or_else(String::new, |end| format::time_of(end, &zone));
+    div().p(px(12.)).child(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .p(px(18.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(theme.accent)
+            .child(heading(14., "Ember was closed".to_owned()))
+            .child(div().text_size(px(12.)).text_color(theme.mute).child(
+                format!(
+                    "{} was running, and ended at {ended}. Continue it?",
+                    task.task_title
+                ),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .pt(px(8.))
+                    .child(button(
+                        theme,
+                        "leave",
+                        "Leave it",
+                        Kind::Primary,
+                        Box::new(cx.listener(|panel, _, _, cx| {
+                            panel.store.update(cx, |store, cx| {
+                                store.leave_recovered(cx)
+                            });
+                        })),
+                    ))
+                    .child(button(
+                        theme,
+                        "continue",
+                        "Continue",
+                        Kind::Secondary,
+                        Box::new(cx.listener(|panel, _, _, cx| {
+                            panel.store.update(cx, |store, cx| {
+                                store.continue_recovered(cx)
+                            });
+                        })),
+                    ))
+                    .child(button(
+                        theme,
+                        "count",
+                        "Count until now",
+                        Kind::Secondary,
+                        Box::new(cx.listener(|panel, _, _, cx| {
+                            panel.store.update(cx, |store, cx| {
+                                store.count_recovered(cx)
+                            });
+                        })),
+                    )),
+            ),
+    )
 }
 
 /// What to do about time spent away.

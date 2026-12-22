@@ -150,6 +150,14 @@ fn run(cx: &mut App, core: Rc<Core>) {
     let tray: Rc<dyn Platform> = Rc::new(platform);
     let store = cx.new(|_| Store::new(core, tray.clone()));
     Windows::new(store.clone(), tray).install(cx);
+    // Every way out ends up here: the tray's Quit, Cmd+Q, logging out and
+    // shutting down.
+    let closing = store.clone();
+    cx.on_app_quit(move |cx| {
+        closing.update(cx, |store, cx| store.close(cx));
+        async {}
+    })
+    .detach();
     let responding = store.clone();
     cx.on_system_notification_response(move |response, cx| {
         store::respond(&responding, response, cx)
@@ -189,7 +197,6 @@ fn run(cx: &mut App, core: Rc<Core>) {
                     });
                 }
                 Event::TrayMenu(MenuItem::Quit) => {
-                    store.update(cx, |store, cx| store.commit_delete(cx));
                     cx.update(|cx| cx.quit());
                 }
                 Event::WillSleep => {

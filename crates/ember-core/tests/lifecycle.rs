@@ -17,7 +17,7 @@ fn a_heartbeat_within_the_timeout_changes_nothing() {
 }
 
 #[test]
-fn a_crash_ends_the_task_at_the_last_heartbeat() {
+fn a_crash_ends_the_task_at_the_last_heartbeat_and_does_not_continue_it() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("ember.db");
     let clock = TestClock::new();
@@ -29,10 +29,74 @@ fn a_crash_ends_the_task_at_the_last_heartbeat() {
     drop(core);
 
     let core = Core::open(&path, clock.clone()).unwrap();
-    let running = core.running_task().unwrap().expect("work continues");
-    assert_eq!(running.start_time, at(31));
+    assert!(core.running_task().unwrap().is_none());
+    let recovered = core.recovered().expect("the task is handed over");
+    assert_eq!(recovered.task_title, "A");
+    assert_eq!(recovered.end_time, Some(at(1)));
     assert_eq!(spans(&core, TaskKind::Tracked), [(0, 1)]);
-    assert_eq!(spans(&core, TaskKind::Away), [(1, 31)]);
+    assert!(spans(&core, TaskKind::Away).is_empty());
+}
+
+#[test]
+fn a_recovered_task_is_handed_over_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("ember.db");
+    let clock = TestClock::new();
+    let core = Core::open(&path, clock.clone()).unwrap();
+    core.create_task("A", None).unwrap();
+    drop(core);
+
+    let core = Core::open(&path, clock.clone()).unwrap();
+    assert!(core.recovered().is_some());
+    assert!(core.recovered().is_none());
+}
+
+#[test]
+fn closing_ends_the_task_so_nothing_is_recovered() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("ember.db");
+    let clock = TestClock::new();
+    let core = Core::open(&path, clock.clone()).unwrap();
+    core.create_task("A", None).unwrap();
+    for _ in 0..5 {
+        clock.advance(1);
+        core.heartbeat().unwrap();
+    }
+    let closed = core.close().unwrap().expect("a task was running");
+    assert_eq!(closed.end_time, Some(at(5)));
+    drop(core);
+
+    clock.advance(600);
+    let core = Core::open(&path, clock.clone()).unwrap();
+    assert!(core.running_task().unwrap().is_none());
+    assert!(core.recovered().is_none());
+    assert_eq!(spans(&core, TaskKind::Tracked), [(0, 5)]);
+}
+
+#[test]
+fn closing_without_a_task_does_nothing() {
+    let fixture = Fixture::new();
+    assert!(fixture.core.close().unwrap().is_none());
+}
+
+#[test]
+fn a_task_suspended_for_sleep_is_recovered_not_continued() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("ember.db");
+    let clock = TestClock::new();
+    let core = Core::open(&path, clock.clone()).unwrap();
+    core.create_task("A", None).unwrap();
+    for _ in 0..5 {
+        clock.advance(1);
+        core.heartbeat().unwrap();
+    }
+    core.suspend().unwrap();
+    drop(core);
+
+    clock.advance(60);
+    let core = Core::open(&path, clock.clone()).unwrap();
+    assert!(core.running_task().unwrap().is_none());
+    assert_eq!(core.recovered().unwrap().end_time, Some(at(5)));
 }
 
 #[test]
@@ -87,4 +151,25 @@ fn a_newer_database_is_refused() {
         Core::open(&path, TestClock::new()),
         Err(Error::UnsupportedDatabase(99))
     ));
+}
+
+#[test]
+fn a_recovered_task_can_be_reopened_with_its_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("ember.db");
+    let clock = TestClock::new();
+    let core = Core::open(&path, clock.clone()).unwrap();
+    let task = core.create_task("A", None).unwrap();
+    clock.advance(1);
+    core.heartbeat().unwrap();
+    clock.advance(10);
+    drop(core);
+
+    let core = Core::open(&path, clock.clone()).unwrap();
+    let recovered = core.recovered().unwrap();
+    let reopened = core.reopen_task(recovered.task_id).unwrap();
+    assert_eq!(reopened.task_id, task.task_id);
+    assert_eq!(reopened.start_time, task.start_time);
+    assert_eq!(reopened.end_time, None);
+    assert_eq!(core.running_task().unwrap().unwrap().task_id, task.task_id);
 }
