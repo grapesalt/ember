@@ -34,8 +34,7 @@ pub struct CalendarDay {
 
 impl Core {
     /// How long was worked on each day from `from` to `to`, both included, one
-    /// entry for every day. Tracked and manual time count, and away time does
-    /// not. A running task counts until now, and a task that crosses midnight
+    /// entry for every day. A running task counts until now, and a task that crosses midnight
     /// is split between the days. Empty if `to` is before `from`.
     pub fn tracked_per_day(
         &self,
@@ -87,7 +86,7 @@ impl Core {
 
     /// What was finished on each day from `from` to `to`, both included, one
     /// entry for every day: the to-dos marked done, and the tasks that ended,
-    /// not counting away time or a running task. Empty if `to` is before
+    /// not counting a running task. Empty if `to` is before
     /// `from`.
     ///
     /// For the items themselves, read the day with

@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use ember_core::{
-    CalendarDay, Date, TaskKind, Time, Timestamp, TrackedDay, Uuid,
-};
+use ember_core::{CalendarDay, Date, Time, Timestamp, TrackedDay, Uuid};
 use gpui::Context;
 use jiff::Span;
 
@@ -55,9 +53,6 @@ impl Store {
         for task in
             log(self.core.tasks_between(from, self.now)).unwrap_or_default()
         {
-            if task.kind() == TaskKind::Away {
-                continue;
-            }
             let end = task.end_time.unwrap_or(self.now);
             *totals.entry(task.task_title.to_lowercase()).or_insert(0) +=
                 end.duration_since(task.start_time.max(from)).as_secs();
@@ -80,8 +75,8 @@ impl Store {
         log(self.core.calendar(from, to)).unwrap_or_default()
     }
 
-    /// The tasks tracked between two instants, earliest first, without away
-    /// time and cut to those instants.
+    /// The tasks tracked between two instants, earliest first, cut to those
+    /// instants.
     pub(super) fn sessions(
         &self,
         from: Timestamp,
@@ -91,7 +86,6 @@ impl Store {
             log(self.core.tasks_between(from, to))
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|task| task.kind() != TaskKind::Away)
                 .map(|task| {
                     let end = task.end_time.unwrap_or(self.now).min(to);
                     let start = task.start_time.max(from);

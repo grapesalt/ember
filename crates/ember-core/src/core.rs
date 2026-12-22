@@ -25,9 +25,8 @@ pub struct Core {
     pub(crate) db: Db,
     clock: Box<dyn Clock>,
     pub(crate) notifier: Mutex<Option<Sender<Notification>>>,
-    /// The task that was running when the application last exited without
-    /// [`Core::close`], until [`Core::recovered`] hands it over.
-    recovered: Mutex<Option<Task>>,
+    /// The task that was cut short, until [`Core::interrupted`] hands it over.
+    interrupted: Mutex<Option<Task>>,
     /// Held until the core is dropped. Declared last, so the database closes
     /// before the lock is released.
     _lock: Option<File>,
@@ -44,7 +43,7 @@ impl Core {
     /// it crashed or was killed, is ended at the last heartbeat. It is not
     /// continued, and the time since is not recorded as away: the application
     /// was closed, not the person. A task suspended for sleep is treated the
-    /// same. [`Core::recovered`] returns it, so the user can decide what to do.
+    /// same. [`Core::interrupted`] returns it, so the user can decide what to do.
     pub fn open(
         path: impl AsRef<Path>,
         clock: impl Clock + 'static,
@@ -55,10 +54,10 @@ impl Core {
             db: Db::open(path)?,
             clock: Box::new(clock),
             notifier: Mutex::new(None),
-            recovered: Mutex::new(None),
+            interrupted: Mutex::new(None),
             _lock: lock,
         };
-        let recovered = core.db.transaction(|| {
+        let interrupted = core.db.transaction(|| {
             if let Some(mut running) = core.db.running_task()? {
                 let end = match core.db.heartbeat()? {
                     Some(last) => last,
@@ -75,9 +74,9 @@ impl Core {
             core.db.task(id)
         })?;
         *core
-            .recovered
+            .interrupted
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = recovered;
+            .unwrap_or_else(PoisonError::into_inner) = interrupted;
         Ok(core)
     }
 
@@ -92,11 +91,17 @@ impl Core {
         self.stop_task()
     }
 
-    /// The task that was cut short because the application did not close
-    /// cleanly, as it was left: ended at the last heartbeat. It is returned
-    /// once, by the first call after [`Core::open`].
-    pub fn recovered(&self) -> Option<Task> {
-        self.recovered
+    /// The task that was cut short, as it was left: ended at the last heartbeat,
+    /// or when the computer went to sleep. It is returned once.
+    ///
+    /// A task is cut short when the application did not close cleanly, when
+    /// the computer slept, and when heartbeats stopped for longer than 2
+    /// minutes. Nothing continues it. Whoever asks decides: leave it ended,
+    /// start it again with [`Core::resume_task`], or keep its start and count
+    /// the time since with [`Core::reopen_task`]. Check after
+    /// [`Core::open`], [`Core::heartbeat`] and [`Core::wake`].
+    pub fn interrupted(&self) -> Option<Task> {
+        self.interrupted
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
@@ -104,16 +109,14 @@ impl Core {
 
     /// Records that the application is alive.
     ///
-    /// If heartbeats were missed, the running task is ended at the last one, the
-    /// time since is saved as an away task, and the new task that continues the
-    /// work is returned.
+    /// If heartbeats were missed, the running task is ended at the last one and
+    /// handed over by [`Core::interrupted`].
     ///
     /// It also sends the notifications that have become due, to whoever called
     /// [`Core::notifications`].
-    pub fn heartbeat(&self) -> Result<Option<Task>> {
-        let resumed = self.db.transaction(|| self.beat())?;
-        self.send_notifications()?;
-        Ok(resumed)
+    pub fn heartbeat(&self) -> Result<()> {
+        self.db.transaction(|| self.beat())?;
+        self.send_notifications()
     }
 
     /// Stops the running task before the computer sleeps, and returns it.
@@ -127,15 +130,34 @@ impl Core {
         })
     }
 
-    /// Continues after sleep, and returns the new task if one was started.
+    /// Ends the sleep.
     ///
-    /// Time asleep is saved as an away task. Without [`Core::suspend`], sleep is
-    /// only detected when more than 2 minutes have passed since the last
-    /// heartbeat, and the away task starts at that heartbeat.
-    pub fn wake(&self) -> Result<Option<Task>> {
-        self.db.transaction(|| match self.resume_suspended()? {
-            Some(task) => Ok(Some(task)),
-            None => self.beat(),
+    /// A sleep of up to 2 minutes is not a break: the suspended task runs
+    /// again, the same task, and the time asleep counts. After a longer sleep
+    /// the task stays ended where it was, and [`Core::interrupted`] hands it
+    /// over. Without [`Core::suspend`], sleep is only detected when more than 2
+    /// minutes have passed since the last heartbeat, and the task ends at that
+    /// heartbeat.
+    pub fn wake(&self) -> Result<()> {
+        self.db.transaction(|| {
+            let Some(task) = self.suspended()? else {
+                return self.beat();
+            };
+            let short = task.end_time.is_some_and(|end| {
+                self.now().is_ok_and(|now| {
+                    now.duration_since(end) <= HEARTBEAT_TIMEOUT
+                })
+            });
+            if !short {
+                return self.hand_over(task);
+            }
+            match self.reopen(task.clone()) {
+                Ok(_) => Ok(()),
+                Err(Error::TodoDone | Error::OverlappingTimes) => {
+                    self.hand_over(task)
+                }
+                Err(error) => Err(error),
+            }
         })
     }
 
@@ -163,41 +185,33 @@ impl Core {
             .filter(|&last| now.duration_since(last) > HEARTBEAT_TIMEOUT))
     }
 
-    fn beat(&self) -> Result<Option<Task>> {
+    fn beat(&self) -> Result<()> {
         let now = self.now()?;
-        let resumed = match (self.missed_since(now)?, self.db.running_task()?) {
-            (Some(last), Some(running)) => Some(self.interrupt(running, last)?),
-            _ => None,
-        };
-        self.db.set_heartbeat(now)?;
-        Ok(resumed)
+        if let (Some(last), Some(mut running)) =
+            (self.missed_since(now)?, self.db.running_task()?)
+        {
+            self.end_task_at(&mut running, last)?;
+            self.hand_over(running)?;
+        }
+        self.db.set_heartbeat(now)
     }
 
-    /// Ends the running task at `end`, and continues it in a new task.
-    fn interrupt(&self, mut running: Task, end: Timestamp) -> Result<Task> {
-        self.end_task_at(&mut running, end)?;
-        self.continue_after_away(running)
-    }
-
-    /// Continues the suspended task, unless it was deleted or its to-do is done.
-    fn resume_suspended(&self) -> Result<Option<Task>> {
+    /// The task suspended for sleep, unless it was deleted since.
+    fn suspended(&self) -> Result<Option<Task>> {
         let Some(id) = self.db.suspended_task()? else {
             return Ok(None);
         };
         self.db.set_suspended_task(None)?;
-        match self.db.task(id)? {
-            Some(task) if !self.todo_is_done(&task)? => {
-                self.continue_after_away(task).map(Some)
-            }
-            _ => Ok(None),
-        }
+        self.db.task(id)
     }
 
-    /// Records the time since `task` ended as away, then starts a new task that
-    /// continues it.
-    fn continue_after_away(&self, task: Task) -> Result<Task> {
-        self.record_away(&task)?;
-        self.begin_task(task.task_title, task.task_desc, task.todo_id)
+    /// Keeps a task that was cut short for [`Core::interrupted`].
+    fn hand_over(&self, task: Task) -> Result<()> {
+        *self
+            .interrupted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(task);
+        Ok(())
     }
 }
 

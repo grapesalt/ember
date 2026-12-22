@@ -18,8 +18,7 @@ impl Store {
         self.settings_error = None;
         self.theme = ThemeMode::System;
         crate::scale::set(1.);
-        self.away = None;
-        self.recovered = None;
+        self.interrupted = None;
         self.pending_delete = None;
         self.note = None;
         if let Some(text) = HotkeyId::Launcher.default_hotkey()

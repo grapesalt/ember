@@ -27,8 +27,7 @@ impl Core {
     /// by [`Matcher::rank`]. Among equal matches, to-dos come first, by
     /// priority and then due date, followed by earlier tasks, most recent
     /// first. An earlier task whose title is the same as a to-do's, or as a
-    /// more recent task's, apart from case, is left out. Away time is never
-    /// suggested.
+    /// more recent task's, apart from case, is left out.
     pub fn suggest(
         &self,
         query: &str,

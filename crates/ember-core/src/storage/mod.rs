@@ -202,11 +202,10 @@ impl Db {
         self.list(&sql, [], read_task)
     }
 
-    /// The distinct titles of tasks other than away time, most recently
-    /// started first.
+    /// The distinct titles of tasks, most recently started first.
     pub(crate) fn recent_titles(&self) -> Result<Vec<String>> {
         self.list(
-            "SELECT task_title FROM task WHERE kind != 2
+            "SELECT task_title FROM task
              GROUP BY task_title ORDER BY max(start_time) DESC, task_title",
             [],
             |row| row.get(0),
@@ -253,8 +252,8 @@ impl Db {
         )
     }
 
-    /// When the finished tasks, other than away time, that share time with
-    /// `from` to `to` started and ended.
+    /// When the finished tasks that share time with `from` to `to` started
+    /// and ended.
     pub(crate) fn worked_spans(
         &self,
         from: Timestamp,
@@ -262,14 +261,13 @@ impl Db {
     ) -> Result<Vec<(Timestamp, Timestamp)>> {
         self.list(
             "SELECT start_time, end_time FROM task
-             WHERE kind != 2 AND end_time > ?1 AND start_time < ?2",
+             WHERE end_time > ?1 AND start_time < ?2",
             params![from.as_microsecond(), to.as_microsecond()],
             |row| Ok((time(row, 0)?, time(row, 1)?)),
         )
     }
 
-    /// When the tasks, other than away time, that ended from `from` up to `to`
-    /// ended.
+    /// When the tasks that ended from `from` up to `to` ended.
     pub(crate) fn finish_times(
         &self,
         from: Timestamp,
@@ -277,7 +275,7 @@ impl Db {
     ) -> Result<Vec<Timestamp>> {
         self.list(
             "SELECT end_time FROM task
-             WHERE kind != 2 AND end_time >= ?1 AND end_time < ?2",
+             WHERE end_time >= ?1 AND end_time < ?2",
             params![from.as_microsecond(), to.as_microsecond()],
             |row| time(row, 0),
         )
@@ -603,7 +601,6 @@ fn kind_to_sql(kind: TaskKind) -> i64 {
     match kind {
         TaskKind::Tracked => 0,
         TaskKind::Manual => 1,
-        TaskKind::Away => 2,
     }
 }
 
@@ -611,7 +608,6 @@ fn kind_from_sql(row: &Row<'_>, column: usize) -> rusqlite::Result<TaskKind> {
     match row.get(column)? {
         0 => Ok(TaskKind::Tracked),
         1 => Ok(TaskKind::Manual),
-        2 => Ok(TaskKind::Away),
         other => Err(rusqlite::Error::IntegralValueOutOfRange(column, other)),
     }
 }

@@ -4,7 +4,7 @@ use crate::{Error, Result};
 
 /// The version of [`SCHEMA`]. After a release, a schema change must raise this
 /// and teach [`apply`] to upgrade existing databases.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 /// Instants are in microseconds since the Unix epoch. A to-do's due date and
 /// time are local, as ISO 8601 text.
@@ -43,7 +43,7 @@ CREATE TABLE task (
     start_time INTEGER NOT NULL,
     end_time   INTEGER CHECK (end_time >= start_time),
     todo_id    BLOB REFERENCES todo (todo_id) ON DELETE SET NULL,
-    -- 0 is tracked, 1 manual and 2 away.
+    -- 0 is tracked and 1 manual.
     kind       INTEGER NOT NULL CHECK (kind IN (0, 1, 2)),
     revision   INTEGER NOT NULL CHECK (revision >= 0),
     updated_at INTEGER NOT NULL,
@@ -82,7 +82,8 @@ CREATE TABLE settings (
 );
 ";
 
-/// Creates the schema in a new database, and refuses an unknown version.
+/// Creates the schema in a new database, upgrades an older one, and refuses an
+/// unknown version.
 pub(super) fn apply(connection: &Connection) -> Result<()> {
     let transaction = connection.unchecked_transaction()?;
     let found =
@@ -90,6 +91,11 @@ pub(super) fn apply(connection: &Connection) -> Result<()> {
     match found {
         0 => {
             transaction.execute_batch(SCHEMA)?;
+            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        }
+        // Version 2 has no away time, which was kind 2.
+        1 => {
+            transaction.execute("DELETE FROM task WHERE kind = 2", [])?;
             transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         SCHEMA_VERSION => {}

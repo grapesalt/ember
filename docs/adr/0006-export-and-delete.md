@@ -10,7 +10,7 @@ The data is the user's. It stays on their device, and it can reveal a lot about 
 
 **Export is CSV, in three files.** `Core::export()` returns the text of `tasks.csv`, `todos.csv` and `settings.csv`, and the application decides where to save them. The core does not touch the file system for this.
 
-- **Tasks** have their ID, title, description, kind, start, end, duration in seconds and the ID of the linked to-do. Away time is included, marked by its kind.
+- **Tasks** have their ID, title, description, kind, start, end, duration in seconds and the ID of the linked to-do.
 - **To-dos** have their ID, title, description, priority, due date and time, repeat rule, creation time and finish time.
 - **Settings** are the stored name and value of each setting that was changed, including the application's own values under their `app.` names.
 - Times are in UTC, like `2026-01-01T09:00:00Z`. Due dates and times are the local ones the user chose. The link between tasks and to-dos is the to-do ID, so a spreadsheet can look it up.

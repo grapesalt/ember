@@ -30,13 +30,10 @@ pub fn view(
         .min_h_0()
         .flex()
         .flex_col()
-        .when_some(store.away.as_ref(), |view, away| {
-            view.child(self::away(theme, away, cx))
+        .when_some(store.interrupted.as_ref(), |view, task| {
+            view.child(interrupted(theme, task, cx))
         })
-        .when_some(store.recovered.as_ref(), |view, task| {
-            view.child(recovered(theme, task, cx))
-        })
-        .when(store.away.is_none() && store.recovered.is_none(), |view| {
+        .when(store.interrupted.is_none(), |view| {
             view.child(timer(theme, panel, store, cx))
         })
         .child(switch(theme, page, &names, cx))
@@ -145,9 +142,9 @@ fn timer(
         )
 }
 
-/// What to do about a task that was running when Ember was not closed
-/// properly.
-fn recovered(
+/// What to do about a task that was cut short, because Ember did not close
+/// properly or the computer slept.
+fn interrupted(
     theme: Theme,
     task: &ember_core::Task,
     cx: &Context<Panel>,
@@ -165,10 +162,10 @@ fn recovered(
             .rounded(px(12.))
             .border_1()
             .border_color(theme.accent)
-            .child(heading(14., "Ember was closed".to_owned()))
+            .child(heading(14., "You stopped working".to_owned()))
             .child(div().text_size(px(12.)).text_color(theme.mute).child(
                 format!(
-                    "{} was running, and ended at {ended}. Continue it?",
+                    "{} ended at {ended}. Count the time since, or continue it from now?",
                     task.task_title
                 ),
             ))
@@ -184,7 +181,7 @@ fn recovered(
                         Kind::Primary,
                         Box::new(cx.listener(|panel, _, _, cx| {
                             panel.store.update(cx, |store, cx| {
-                                store.leave_recovered(cx)
+                                store.leave_interrupted(cx)
                             });
                         })),
                     ))
@@ -195,7 +192,7 @@ fn recovered(
                         Kind::Secondary,
                         Box::new(cx.listener(|panel, _, _, cx| {
                             panel.store.update(cx, |store, cx| {
-                                store.continue_recovered(cx)
+                                store.continue_interrupted(cx)
                             });
                         })),
                     ))
@@ -206,68 +203,8 @@ fn recovered(
                         Kind::Secondary,
                         Box::new(cx.listener(|panel, _, _, cx| {
                             panel.store.update(cx, |store, cx| {
-                                store.count_recovered(cx)
+                                store.count_interrupted(cx)
                             });
-                        })),
-                    )),
-            ),
-    )
-}
-
-/// What to do about time spent away.
-fn away(
-    theme: Theme,
-    away: &crate::store::Away,
-    cx: &Context<Panel>,
-) -> impl IntoElement {
-    let zone = ember_core::TimeZone::system();
-    let minutes = away.to.duration_since(away.from).as_secs();
-    div().p(px(12.)).child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .p(px(18.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(theme.accent)
-            .child(heading(
-                14.,
-                format!("You were away for {}", format::duration(minutes)),
-            ))
-            .child(div().text_size(px(12.)).text_color(theme.mute).child(
-                format!(
-                    "From {} to {}. Count it toward {}?",
-                    format::time_of(away.from, &zone),
-                    format::time_of(away.to, &zone),
-                    away.title
-                ),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(10.))
-                    .pt(px(8.))
-                    .child(button(
-                        theme,
-                        "discard",
-                        "Discard",
-                        Kind::Primary,
-                        Box::new(cx.listener(|panel, _, _, cx| {
-                            panel
-                                .store
-                                .update(cx, |store, cx| store.discard_away(cx));
-                        })),
-                    ))
-                    .child(button(
-                        theme,
-                        "keep",
-                        "Keep the time",
-                        Kind::Secondary,
-                        Box::new(cx.listener(|panel, _, _, cx| {
-                            panel
-                                .store
-                                .update(cx, |store, cx| store.keep_away(cx));
                         })),
                     )),
             ),

@@ -1,6 +1,6 @@
 # 11. Closing and opening
 
-Status: accepted
+Status: accepted. What it says about sleep is replaced by [12](0012-no-away-time.md).
 
 ## Context
 
@@ -22,7 +22,6 @@ Until now the core did not tell these apart. The next `Core::open` found the run
 | Continue | Starts a new task with the same title and to-do, from now. |
 | Count until now | Keeps the task running with its original start, so the closed time counts toward it. |
 
-Away time after sleep is unchanged: it is still continued, and still asks what to do with the time.
 
 ## Alternatives considered
 

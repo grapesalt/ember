@@ -17,14 +17,13 @@ pub use alerts::respond;
 pub use lists::ListRow;
 pub use platform::SystemClock;
 pub use todos::{Notice, PendingDelete, TodoEdit};
-pub use tracking::Away;
 
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 
 use ember_core::{
-    Core, Date, Notification, Result, Settings, Task, TaskKind, Time, TimeZone,
+    Core, Date, Notification, Result, Settings, Task, Time, TimeZone,
     Timestamp, Todo,
 };
 use ember_platform::{HotkeyId, Icon, LoginItem, Platform, login_item};
@@ -43,10 +42,9 @@ pub struct Store {
     pub last: Option<Task>,
     todos: Vec<Todo>,
     today_tasks: Vec<Task>,
-    pub away: Option<Away>,
-    /// A task that was cut short because Ember did not close cleanly, waiting
-    /// for the user to say what to do about it.
-    pub recovered: Option<Task>,
+    /// A task that was cut short, because Ember did not close cleanly or the
+    /// computer slept, waiting for the user to say what to do about it.
+    pub interrupted: Option<Task>,
     pub pending_delete: Option<PendingDelete>,
     /// A message shown for a few seconds.
     pub notice: Option<Notice>,
@@ -115,8 +113,7 @@ impl Store {
             last: None,
             todos: Vec::new(),
             today_tasks: Vec::new(),
-            away: None,
-            recovered: None,
+            interrupted: None,
             pending_delete: None,
             notice: None,
             pause_when_asleep: flag("pause_when_asleep", true),
@@ -146,7 +143,7 @@ impl Store {
             core,
             tray,
         };
-        store.recovered = store.core.recovered();
+        store.take_interrupted();
         if store.move_missed {
             log(store.core.defer());
         }
@@ -161,9 +158,7 @@ impl Store {
         self.open_at_login = login_item();
         self.running = log(self.core.running_task()).flatten();
         self.last = log(self.core.tasks()).and_then(|tasks| {
-            tasks.into_iter().find(|task| {
-                task.kind() != TaskKind::Away && task.end_time.is_some()
-            })
+            tasks.into_iter().find(|task| task.end_time.is_some())
         });
         self.todos = log(self.core.todos()).unwrap_or_default();
         let today = self.today();

@@ -168,7 +168,7 @@ the right.
 | **Stats: Week**<br>Hours each day and the top tasks. Tap a bar to see that day. | <img src="images/screenshots/week-light.png" width="210"> | <img src="images/screenshots/week-dark.png" width="210"> |
 | **Stats: Trends**<br>Monthly headline, tasks done, hours tracked, active days, busiest hours and the heatmap. | <img src="images/screenshots/trends-light.png" width="210"> | <img src="images/screenshots/trends-dark.png" width="210"> |
 | **Settings**<br>Shortcut, interface size, theme, behavior, active hours, reminders, export, delete. | <img src="images/screenshots/settings-light.png" width="210"> | <img src="images/screenshots/settings-dark.png" width="210"> |
-| **Away prompt**<br>Shown on Home after being away: discard the time or keep it. | <img src="images/screenshots/away-light.png" width="210"> | <img src="images/screenshots/away-dark.png" width="210"> |
+| **Stopped prompt**<br>Shown on Home after sleep or a crash: leave the task, continue it from now, or count the time until now. | <img src="images/screenshots/away-light.png" width="210"> | <img src="images/screenshots/away-dark.png" width="210"> |
 | **Context menu**<br>Right click on a to-do. | <img src="images/screenshots/menu-light.png" width="210"> | <img src="images/screenshots/menu-dark.png" width="210"> |
 | **Delete dialog**<br>Asks before every delete. | <img src="images/screenshots/delete-light.png" width="210"> | <img src="images/screenshots/delete-dark.png" width="210"> |
 | **Launcher**<br>Type a task name and press Enter to start its timer. | <img src="images/screenshots/launcher-light.png" width="210"> | <img src="images/screenshots/launcher-dark.png" width="210"> |

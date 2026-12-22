@@ -66,14 +66,17 @@ fn days_follow_the_local_time_zone() {
 }
 
 #[test]
-fn away_time_is_not_counted_and_a_running_task_counts_until_now() {
+fn a_gap_is_not_counted_and_a_running_task_counts_until_now() {
     let fixture = Fixture::new();
     fixture.core.create_task("Write", None).unwrap();
     work(&fixture, 10);
-    // The computer sleeps for 50 minutes. The first heartbeat after it, a
-    // minute later, finds the gap and starts a new task, which runs 4 more.
+    // The computer sleeps for 50 minutes. The first heartbeat after it finds
+    // the gap and ends the task at the last heartbeat.
     fixture.advance(50);
-    work(&fixture, 5);
+    work(&fixture, 1);
+    assert_eq!(tracked(&fixture, JAN_1, JAN_1), [minutes(10)]);
+    fixture.core.create_task("Read", None).unwrap();
+    work(&fixture, 4);
     assert_eq!(tracked(&fixture, JAN_1, JAN_1), [minutes(10 + 4)]);
 }
 

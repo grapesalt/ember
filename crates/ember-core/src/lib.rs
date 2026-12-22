@@ -95,10 +95,6 @@ pub enum Error {
     /// Two tasks would cover the same time.
     #[error("The task times overlap.")]
     OverlappingTimes,
-    /// Away time cannot be edited. It can be deleted, or replaced by adding a
-    /// manual task over it.
-    #[error("Away time cannot be edited. Add a manual task over it instead.")]
-    AwayTask,
     /// A task linked to a to-do cannot be renamed on its own.
     #[error("This task is linked to a to-do. Detach it first.")]
     LinkedTask,

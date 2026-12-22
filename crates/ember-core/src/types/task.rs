@@ -17,11 +17,9 @@ pub enum TaskKind {
     Tracked,
     /// Added, or given new times, by the user.
     Manual,
-    /// The computer or Ember was not running, for example during sleep.
-    Away,
 }
 
-/// One continuous period of work, or of time away from it.
+/// One continuous period of work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     /// Unique ID.
@@ -77,36 +75,39 @@ impl Core {
     }
 
     /// Sets a finished task running again with its original start time, so the
-    /// time since it ended counts toward it. Stops any other running task.
+    /// time since it ended counts toward it.
     ///
-    /// Fails with [`Error::OverlappingTimes`] if anything but away time was
-    /// recorded after the task ended, and with [`Error::TodoDone`] if its
-    /// to-do is finished. A running task is returned unchanged.
+    /// Fails with [`Error::OverlappingTimes`] if another task, including a
+    /// running one, shares time with the period since it ended, and with
+    /// [`Error::TodoDone`] if its to-do is finished. A running task is returned
+    /// unchanged.
     pub fn reopen_task(&self, id: Uuid) -> Result<Task> {
-        self.db.transaction(|| {
-            let mut task = self.require_task(id)?;
-            if self.todo_is_done(&task)? {
-                return Err(Error::TodoDone);
-            }
-            let Some(end) = task.end_time else {
-                return Ok(task);
-            };
-            let now = self.now()?;
-            self.end_running_task()?;
-            self.trim_away_time(Some(id), end, now, now)?;
-            task.end_time = None;
-            self.save_revision(&mut task)?;
-            self.db.set_heartbeat(now)?;
-            self.db.set_suspended_task(None)?;
-            Ok(task)
-        })
+        self.db.transaction(|| self.reopen(self.require_task(id)?))
+    }
+
+    /// Does [`Core::reopen_task`] for a task already read. Must run inside a
+    /// transaction.
+    pub(crate) fn reopen(&self, mut task: Task) -> Result<Task> {
+        if self.todo_is_done(&task)? {
+            return Err(Error::TodoDone);
+        }
+        let Some(end) = task.end_time else {
+            return Ok(task);
+        };
+        let now = self.now()?;
+        self.ensure_free(Some(task.task_id), end, now, now)?;
+        task.end_time = None;
+        self.save_revision(&mut task)?;
+        self.db.set_heartbeat(now)?;
+        self.db.set_suspended_task(None)?;
+        Ok(task)
     }
 
     /// Adds a finished task for time that was not tracked. A running task is
     /// not affected.
     ///
     /// The period must end after it starts and not lie in the future. It cannot
-    /// overlap tracked or manual time. Away time that it covers is removed.
+    /// overlap another task.
     pub fn add_manual_task(
         &self,
         title: &str,
@@ -157,7 +158,7 @@ impl Core {
     }
 
     /// The tasks that share time with `from` to `to`, latest start first. A
-    /// running task counts until now. Away time is included.
+    /// running task counts until now.
     pub fn tasks_between(
         &self,
         from: Timestamp,
@@ -212,13 +213,13 @@ impl Core {
     /// revision. On failure, it is left as it was.
     ///
     /// Fails with [`Error::OutdatedTask`] unless `task` has the stored
-    /// revision, with [`Error::AwayTask`] if it changes away time, and with
-    /// [`Error::LinkedTask`] if it renames a task linked to a to-do.
+    /// revision, and with [`Error::LinkedTask`] if it renames a task linked to
+    /// a to-do.
     ///
     /// Setting an end time stops a running task, whose start time cannot be
     /// changed. A stopped task cannot be set running again; use
     /// [`Core::resume_task`]. Changed times cannot lie in the future or overlap
-    /// another task, except away time, which they replace.
+    /// another task.
     pub fn edit_task(&self, task: &mut Task) -> Result<()> {
         *task = self.db.transaction(|| {
             let stored = self.require_task(task.task_id)?;
@@ -233,9 +234,6 @@ impl Core {
                 end_time: task.end_time.map(to_microseconds).transpose()?,
                 ..stored.clone()
             };
-            if stored.kind == TaskKind::Away && edited != stored {
-                return Err(Error::AwayTask);
-            }
             if stored.todo_id.is_some()
                 && (edited.task_title != stored.task_title
                     || edited.task_desc != stored.task_desc)
@@ -308,24 +306,6 @@ impl Core {
         Ok(task)
     }
 
-    /// Saves the time from the end of `task` until now as an away task, if any
-    /// time has passed.
-    pub(crate) fn record_away(&self, task: &Task) -> Result<()> {
-        let now = self.now()?;
-        let Some(left) = task.end_time.filter(|&left| left < now) else {
-            return Ok(());
-        };
-        let away = Task {
-            task_id: Uuid::now_v7(),
-            start_time: left,
-            end_time: Some(now),
-            kind: TaskKind::Away,
-            revision: 0,
-            ..task.clone()
-        };
-        self.db.save_task(&away, now)
-    }
-
     /// Stops the running task, if there is one, and returns it.
     pub(crate) fn end_running_task(&self) -> Result<Option<Task>> {
         let Some(mut task) = self.db.running_task()? else {
@@ -362,8 +342,7 @@ impl Core {
             .is_some_and(|todo| todo.completed_at.is_some()))
     }
 
-    /// Saves a finished manual task, replacing the away time it covers. Must
-    /// run inside a transaction.
+    /// Saves a finished manual task. Must run inside a transaction.
     fn insert_manual(
         &self,
         title: String,
@@ -376,7 +355,7 @@ impl Core {
         if end <= start || end > now {
             return Err(Error::InvalidTimes);
         }
-        self.trim_away_time(None, start, end, now)?;
+        self.ensure_free(None, start, end, now)?;
         let task = Task {
             task_id: Uuid::now_v7(),
             task_title: title,
@@ -391,46 +370,27 @@ impl Core {
         Ok(task)
     }
 
-    /// Removes the away time between `start` and `end`, shortening, splitting or
-    /// deleting away tasks. Fails if any other kind of task, apart from
-    /// `except`, is in the way.
-    fn trim_away_time(
+    /// Fails with [`Error::OverlappingTimes`] if a task other than `except`
+    /// shares time with `start` to `end`.
+    pub(crate) fn ensure_free(
         &self,
         except: Option<Uuid>,
         start: Timestamp,
         end: Timestamp,
         now: Timestamp,
     ) -> Result<()> {
-        for mut task in self.db.overlapping_tasks(except, start, end, now)? {
-            if task.kind != TaskKind::Away {
-                return Err(Error::OverlappingTimes);
-            }
-            // An away task has always ended.
-            let task_end = task.end_time.unwrap_or(now);
-            if task.start_time < start {
-                if task_end > end {
-                    let rest = Task {
-                        task_id: Uuid::now_v7(),
-                        start_time: end,
-                        revision: 0,
-                        ..task.clone()
-                    };
-                    self.db.save_task(&rest, now)?;
-                }
-                task.end_time = Some(start);
-                self.save_revision(&mut task)?;
-            } else if task_end > end {
-                task.start_time = end;
-                self.save_revision(&mut task)?;
-            } else {
-                self.db.delete_task(task.task_id)?;
-            }
+        if self
+            .db
+            .overlapping_tasks(except, start, end, now)?
+            .is_empty()
+        {
+            Ok(())
+        } else {
+            Err(Error::OverlappingTimes)
         }
-        Ok(())
     }
 
-    /// Checks the times that an edit changed, and takes over the away time they
-    /// cover.
+    /// Checks the times that an edit changed.
     fn claim_times(&self, stored: &Task, edited: &Task) -> Result<()> {
         let now = self.now()?;
         let start = edited.start_time;
@@ -448,7 +408,7 @@ impl Core {
         if start > now {
             return Err(Error::InvalidTimes);
         }
-        self.trim_away_time(Some(edited.task_id), start, end, now)
+        self.ensure_free(Some(edited.task_id), start, end, now)
     }
 
     fn require_task(&self, id: Uuid) -> Result<Task> {

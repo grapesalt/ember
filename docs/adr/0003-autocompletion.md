@@ -16,7 +16,7 @@ Lists are small: the distinct titles of a person's past tasks and their unfinish
 
 **Equal scores keep the order the candidates were given.** The caller decides which to prefer by passing them in that order. Suggestions pass unfinished to-dos first, by priority and due date, then earlier titles, most recent first. An empty query matches everything with a score of zero, so it returns the candidates as given.
 
-**`Core::suggest(query, limit)` suggests what to start.** Each suggestion has a title, the ID of the unfinished to-do it comes from if there is one, and the matched positions. A to-do is started with `start_associated_task`, so the task is linked to it, and a past title starts a plain task. An earlier task with the same title as a to-do, or as a more recent task, apart from case, is left out. Away time is never suggested.
+**`Core::suggest(query, limit)` suggests what to start.** Each suggestion has a title, the ID of the unfinished to-do it comes from if there is one, and the matched positions. A to-do is started with `start_associated_task`, so the task is linked to it, and a past title starts a plain task. An earlier task with the same title as a to-do, or as a more recent task, apart from case, is left out.
 
 ## Alternatives considered
 

@@ -1,4 +1,4 @@
-use ember_core::{Date, Priority, Repeat, TaskKind, Todo, TodoKind, Uuid};
+use ember_core::{Date, Priority, Repeat, Todo, TodoKind, Uuid};
 use jiff::Span;
 
 use crate::format;
@@ -122,7 +122,6 @@ impl Store {
             .today_tasks
             .iter()
             .filter(|task| task.todo_id == Some(id))
-            .filter(|task| task.kind() != TaskKind::Away)
             .map(|task| {
                 task.end_time
                     .unwrap_or(self.now)

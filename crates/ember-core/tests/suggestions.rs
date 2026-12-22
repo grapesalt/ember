@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fixture, at};
-use ember_core::{Priority, Suggestion, TaskKind, TodoKind};
+use ember_core::{Priority, Suggestion, TodoKind};
 
 fn titles(suggestions: &[Suggestion]) -> Vec<&str> {
     suggestions
@@ -114,21 +114,4 @@ fn todos_are_ordered_by_priority_when_matches_are_equal() {
     }
     let found = fixture.core.suggest("", 10).unwrap();
     assert_eq!(titles(&found), ["Call now", "Call next", "Call later"]);
-}
-
-#[test]
-fn away_time_is_not_suggested() {
-    let fixture = Fixture::new();
-    fixture.core.create_task("Draft", None).unwrap();
-    // The computer sleeps without telling the core, which records away time.
-    fixture.advance(30);
-    fixture.core.heartbeat().unwrap();
-    fixture.core.stop_task().unwrap();
-    for task in fixture.core.tasks().unwrap() {
-        if task.kind() != TaskKind::Away {
-            fixture.core.delete_task(task.task_id).unwrap();
-        }
-    }
-    assert_eq!(fixture.core.tasks().unwrap().len(), 1);
-    assert!(fixture.core.suggest("draft", 10).unwrap().is_empty());
 }

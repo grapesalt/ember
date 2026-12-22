@@ -9,8 +9,7 @@ use crate::{Core, Error, Priority, Result, TaskKind, TodoKind};
 /// Everything Ember has stored, as spreadsheet files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Export {
-    /// The contents of `tasks.csv`: one row for every task, away time
-    /// included.
+    /// The contents of `tasks.csv`: one row for every task.
     pub tasks: String,
     /// The contents of `todos.csv`: one row for every to-do.
     pub todos: String,
@@ -47,7 +46,6 @@ impl Core {
                 let kind = match task.kind() {
                     TaskKind::Tracked => "tracked",
                     TaskKind::Manual => "manual",
-                    TaskKind::Away => "away",
                 };
                 tasks.write_record([
                     task.task_id.to_string(),
