@@ -7,11 +7,32 @@ authors.workspace = true
 
 [dependencies]
 dirs = "7.0.0"
-ember-core = { version = "0.1.0", path = "../ember-core" }
-ember-platform = { version = "0.1.0", path = "../ember-platform" }
+ember-core = { path = "../ember-core" }
+ember-platform = { path = "../ember-platform" }
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit"] }
 jiff = "1.1.1"
 logos = "0.16.2"
 unicode-segmentation = "1.14.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[package.metadata.packager]
+product-name = "Ember"
+identifier = "dev.ember.app"
+formats = ["app", "dmg"]
+out-dir = "../../target/packager"
+icons = ["assets/Ember.icns"]
+before-packaging-command = "cargo build --release -p ember-app"
+
+[package.metadata.packager.macos]
+background-app = true
+signing-identity = "-"
+
+[package.metadata.packager.dmg]
+# A two-resolution image, so it is sharp on Retina screens.
+background = "assets/dmg/background.tiff"
+# The height includes the 28 px title bar, so the whole 660x400 background
+# shows.
+window-size = { width = 660, height = 428 }
+app-position = { x = 165, y = 200 }
+application-folder-position = { x = 495, y = 200 }

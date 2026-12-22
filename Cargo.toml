@@ -3,10 +3,16 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.1.0-beta.1"
 edition = "2024"
 license = "GPL-3.0-only"
 authors = ["Aditya Chaturvedi"]
 
 [workspace.dependencies]
 tempfile = "3.27.0"
+
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3

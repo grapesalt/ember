@@ -150,6 +150,10 @@ fn run(cx: &mut App, core: Rc<Core>) {
     let tray: Rc<dyn Platform> = Rc::new(platform);
     let store = cx.new(|_| Store::new(core, tray.clone()));
     Windows::new(store.clone(), tray).install(cx);
+    let responding = store.clone();
+    cx.on_system_notification_response(move |response, cx| {
+        store::respond(&responding, response, cx)
+    });
 
     // Tells the core the application is alive, and keeps the clock moving.
     let ticking = store.clone();

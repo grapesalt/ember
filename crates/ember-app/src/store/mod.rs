@@ -3,6 +3,7 @@
 //! The store owns the core. Every action goes through it: it calls the core,
 //! reloads what the screens show, and tells them to draw again.
 
+mod alerts;
 mod data;
 mod history;
 mod lists;
@@ -12,16 +13,19 @@ mod tasks;
 mod todos;
 mod tracking;
 
+pub use alerts::respond;
 pub use lists::ListRow;
 pub use platform::SystemClock;
 pub use todos::{Notice, PendingDelete, TodoEdit};
 pub use tracking::Away;
 
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::mpsc::Receiver;
 
 use ember_core::{
-    Core, Date, Result, Settings, Task, TaskKind, Time, TimeZone, Timestamp,
-    Todo,
+    Core, Date, Notification, Result, Settings, Task, TaskKind, Time, TimeZone,
+    Timestamp, Todo,
 };
 use ember_platform::{HotkeyId, Icon, Platform};
 use gpui::Context;
@@ -57,6 +61,10 @@ pub struct Store {
     pub launcher_key: String,
     /// What happened to the last export, for Settings to say.
     pub note: Option<String>,
+    /// What the core says is due, to show as system notifications.
+    alerts: Receiver<Notification>,
+    /// The notifications on screen, by tag, and what they are about.
+    shown: HashMap<String, alerts::Watch>,
     last_beat: Timestamp,
     last_defer: Timestamp,
     /// What the tray shows while a task runs: its title.
@@ -122,6 +130,8 @@ impl Store {
                 .or(HotkeyId::Launcher.default_hotkey().map(str::to_owned))
                 .unwrap_or_default(),
             note: None,
+            alerts: core.notifications(),
+            shown: HashMap::new(),
             last_beat: now,
             last_defer: now,
             tray_shown: None,
@@ -196,6 +206,7 @@ impl Store {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.refresh();
+        self.dismiss_stale(cx);
         self.sync_tray();
         cx.notify();
     }

@@ -54,6 +54,7 @@ impl Store {
         if reload {
             self.refresh();
         }
+        self.show_alerts(cx);
         self.sync_tray();
         cx.notify();
         // Waiting is cut short when the panel opens, so the clock never
