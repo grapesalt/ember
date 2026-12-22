@@ -1,5 +1,5 @@
 //! Everything Ember needs from the operating system: global hotkeys, the tray
-//! icon, sleep and wake events, and the data folder.
+//! icon, sleep and wake events, starting at login, and the data folder.
 //!
 //! The application calls [`start`] once, on the main thread, after its event
 //! loop is running. It gets a [`Platform`] to give orders to, and a channel of
@@ -12,6 +12,7 @@
 
 mod hotkey;
 mod icon;
+mod login;
 #[cfg(target_os = "macos")]
 mod macos;
 mod tray;
@@ -21,6 +22,9 @@ use std::path::PathBuf;
 
 pub use hotkey::{Hotkey, HotkeyError};
 pub use icon::Icon;
+pub use login::{
+    LoginError, LoginItem, login_item, open_login_settings, set_login_item,
+};
 
 /// What the operating system tells the application.
 #[derive(Clone, Copy, Debug, PartialEq)]

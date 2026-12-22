@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use ember_core::{ActiveHours, Settings, Time};
-use ember_platform::{Hotkey, HotkeyError, HotkeyId};
+use ember_platform::{
+    Hotkey, HotkeyError, HotkeyId, LoginItem, login_item, open_login_settings,
+    set_login_item,
+};
 use gpui::Context;
 
 use crate::theme::ThemeMode;
@@ -54,6 +57,24 @@ impl Store {
             "resume_last" => self.resume_last = on,
             _ => {}
         }
+        cx.notify();
+    }
+
+    /// Turns starting at login on or off. The system may want the user to allow
+    /// it first, and then it opens the list where they can.
+    pub fn set_open_at_login(&mut self, on: bool, cx: &mut Context<Self>) {
+        match set_login_item(on) {
+            Ok(()) if on && login_item() == LoginItem::NeedsApproval => {
+                self.say("Allow Ember in Login Items to finish", cx);
+                open_login_settings();
+            }
+            Ok(()) => {}
+            Err(error) => {
+                eprintln!("Ember: {error}");
+                self.say(&error.to_string(), cx);
+            }
+        }
+        self.open_at_login = login_item();
         cx.notify();
     }
 

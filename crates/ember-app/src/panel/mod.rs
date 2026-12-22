@@ -90,7 +90,6 @@ pub struct Panel {
     /// Whether the week lists every task, not the top five.
     pub all_tasks: bool,
     pub editing: Option<Editing>,
-    pub open_at_login: bool,
     pub form: Option<Form>,
     /// Whether Settings is waiting for the new launcher hotkey.
     pub recording: bool,
@@ -137,7 +136,6 @@ impl Panel {
             stats: StatsTab::History,
             page: 0,
             editing: None,
-            open_at_login: false,
             form: None,
             welcome,
         }

@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use ember_platform::LoginItem;
 use gpui::{Context, IntoElement, div, prelude::*};
 
 use crate::components::{
@@ -136,10 +137,12 @@ pub fn view(
         .child(row().child("Open at login").child(switch(
             theme,
             "open-at-login",
-            panel.open_at_login,
+            store.open_at_login == LoginItem::On,
             Box::new(cx.listener(|panel, _, _, cx| {
-                panel.open_at_login = !panel.open_at_login;
-                cx.notify();
+                panel.store.update(cx, |store, cx| {
+                    let on = store.open_at_login != LoginItem::On;
+                    store.set_open_at_login(on, cx)
+                });
             })),
         )))
         .child(section(theme, "Reminders"))

@@ -27,7 +27,7 @@ use ember_core::{
     Core, Date, Notification, Result, Settings, Task, TaskKind, Time, TimeZone,
     Timestamp, Todo,
 };
-use ember_platform::{HotkeyId, Icon, Platform};
+use ember_platform::{HotkeyId, Icon, LoginItem, Platform, login_item};
 use gpui::Context;
 
 use crate::format;
@@ -50,6 +50,9 @@ pub struct Store {
     pub pause_when_asleep: bool,
     pub move_missed: bool,
     pub notifications: bool,
+    /// Whether the system starts Ember at login. The system keeps the answer,
+    /// so it is read again whenever the store reloads.
+    pub open_at_login: LoginItem,
     /// Whether the play button resumes the last task, or starts a new one.
     pub resume_last: bool,
     /// The core's own settings.
@@ -115,6 +118,7 @@ impl Store {
             pause_when_asleep: flag("pause_when_asleep", true),
             move_missed: flag("move_missed", true),
             notifications: flag("notifications", true),
+            open_at_login: login_item(),
             resume_last: flag("resume_last", false),
             settings: core.settings().unwrap_or_default(),
             settings_error: None,
@@ -149,6 +153,7 @@ impl Store {
     /// Reads what the screens show from the core.
     fn refresh(&mut self) {
         self.now = Timestamp::now();
+        self.open_at_login = login_item();
         self.running = log(self.core.running_task()).flatten();
         self.last = log(self.core.tasks()).and_then(|tasks| {
             tasks.into_iter().find(|task| {

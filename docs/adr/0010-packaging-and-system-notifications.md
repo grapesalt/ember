@@ -38,10 +38,13 @@ GPUI has system notifications of its own, so no extra crate is needed to show th
 
 **Notifications that are no longer true are taken away.** The store keeps the tag of each notification it has shown and what it was about: a running task, or a to-do not finished and due at the date and time it was announced. It checks on every change and every tick, and calls `dismiss_system_notification` for those that are no longer true. A task that stopped, a to-do that was finished or deleted, or one moved to another time all count. The notification for several moved to-dos stays until the user dismisses it.
 
+**Starting at login is the system's setting.** `ember-platform` has `login_item`, `set_login_item` and `open_login_settings`. On macOS they use `SMAppService.mainApp`, which lists Ember in System Settings → General → Login Items, with no helper app and no file of ours. The application does not keep its own flag. The user can change it in the system's settings, so the store reads the answer again whenever it reloads, and the Settings switch shows it. If the system answers "needs approval", the store opens the Login Items list and says so. If the system refuses, for instance when Ember does not run from an installed bundle, its own message and error code are shown.
+
 ## Alternatives considered
 
 - **A crate such as `notify-rust`.** Rejected. GPUI already shows notifications, with buttons and responses, and the macOS ones need the same bundle in any case.
 - **Our own popup window.** Rejected. It would not appear in Notification Center, would ignore Focus modes, and would need its own placement and timing.
+- **A LaunchAgent file in `~/Library/LaunchAgents`.** Rejected for starting at login. It works without a bundle, but it holds a fixed path to the program and is the older way. `SMAppService` is the supported one.
 - **A zip of the bundle.** Rejected for releases. It works, but gives no drag-to-Applications window, and a zip made by the wrong tool can lose the signature.
 - **A build script, or a shell script.** Rejected, as `cargo-packager` does the whole job from the crate's metadata and also covers Windows installers later.
 - **`cargo-bundle`.** Not chosen. `cargo-packager` is configured the same way, from the crate's metadata, and also signs, notarizes and builds installers for other systems.
@@ -55,5 +58,6 @@ GPUI has system notifications of its own, so no extra crate is needed to show th
 - The disk image window is Finder's, so its size cannot be locked: the user can still resize it. The size and the positions are only the starting layout.
 - On macOS 26 the Applications shortcut has been seen drawn as an empty dashed outline, not as a folder. It is still a working link, and it is a known report on that system. It has not been fixed.
 - The image is for the architecture it was built on (`aarch64`). Another architecture needs another build.
+- Starting at login only works from the installed bundle, and should be tried from `/Applications`: a bundle opened straight from the disk image may be registered at the wrong place.
 - Windows needs its own format and identity, set in the same packager settings. `set_app_identity` in GPUI is meant for that.
 - Missed notifications are not repeated. If the application crashes after receiving one from the core and before showing it, it is lost, as [ADR 4](0004-notifications.md) accepts.
