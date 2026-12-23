@@ -320,7 +320,13 @@ impl Store {
     /// Deletes the pending to-do now.
     pub fn commit_delete(&mut self, cx: &mut Context<Self>) {
         if let Some(pending) = self.pending_delete.take() {
-            self.attempt(self.core.delete_todo(pending.id, pending.scope), cx);
+            match self.core.delete_todo(pending.id, pending.scope) {
+                // Already gone, which is what was asked for.
+                Ok(_) | Err(Error::TodoNotFound(_)) => {}
+                result => {
+                    self.attempt(result, cx);
+                }
+            }
             self.changed(cx);
         }
     }

@@ -156,6 +156,13 @@ impl Store {
             tasks.into_iter().find(|task| task.end_time.is_some())
         });
         self.todos = log(self.core.todos()).unwrap_or_default();
+        // The core can remove a to-do on its own, as when a finished repeating
+        // one is reopened. Nothing is left to delete or to undo then.
+        if let Some(pending) = &self.pending_delete
+            && !self.todos.iter().any(|todo| todo.todo_id == pending.id)
+        {
+            self.pending_delete = None;
+        }
         let today = self.today();
         if let Some((from, to)) = self.day_bounds(today) {
             self.today_tasks =

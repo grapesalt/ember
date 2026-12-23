@@ -261,18 +261,38 @@ impl Render for Panel {
                     panel
                         .child(self.tabs(theme, cx))
                         .child(screen)
-                        .children(store.pending_delete.as_ref().map(
-                            |pending| {
-                                let all = pending.scope == DeleteScope::Series;
-                                undo_bar(theme, &pending.title, all, cx)
+                        .when(
+                            store.pending_delete.is_some()
+                                || store.notice.is_some(),
+                            |panel| {
+                                // The notice is above the undo bar.
+                                panel.child(
+                                    crate::components::toasts()
+                                        .children(store.notice.as_ref().map(
+                                            |notice| {
+                                                crate::components::notice(
+                                                    theme,
+                                                    notice.message.clone(),
+                                                )
+                                            },
+                                        ))
+                                        .children(
+                                            store.pending_delete.as_ref().map(
+                                                |pending| {
+                                                    let all = pending.scope
+                                                        == DeleteScope::Series;
+                                                    undo_bar(
+                                                        theme,
+                                                        &pending.title,
+                                                        all,
+                                                        cx,
+                                                    )
+                                                },
+                                            ),
+                                        ),
+                                )
                             },
-                        ))
-                        .children(store.notice.as_ref().map(|notice| {
-                            crate::components::notice(
-                                theme,
-                                notice.message.clone(),
-                            )
-                        }))
+                        )
                         .children(
                             self.menu.as_ref().map(|menu| {
                                 context_menu(theme, menu, store, cx)
