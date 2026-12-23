@@ -32,13 +32,13 @@ Ember is a cross-platform, no-account system-tray productivity app that tracks t
 
 The following table describes the key quality objectives of Ember. The order of the goals gives you a rough idea of their importance.
 
-| Priority | Quality goal            | Scenario                                                                                                                                              |
-| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | **Simplicity**          | A new user can start tracking a task within 10 seconds of first launch, with no sign-up and no required setup.                                        |
-| 2        | **Low friction**        | From any app, pressing the launcher hotkey, typing a task name and pressing Enter starts a timer. The launcher appears without noticeable delay.      |
-| 3        | **Low pressure**        | Ember never shows overdue counters, streaks or repeated warnings. A long-running timer triggers at most one reminder.                                 |
-| 4        | **Reliability of data** | A crash, restart or sleep never loses the running entry, and time while the computer is asleep is not counted.                                        |
-| 5        | **Modifiability**       | Users can change hotkeys, reminder timing and other behavior from settings. Every setting has a default, so nothing needs to be changed to use Ember. |
+| Priority | Quality goal            | Scenario                                                                                                                                                                            |
+| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | **Simplicity**          | A new user can start tracking a task within 10 seconds of first launch, with no sign-up and no required setup.                                                                      |
+| 2        | **Low friction**        | From any app, pressing the launcher hotkey, typing a task name and pressing Enter starts a timer. The launcher appears without noticeable delay.                                    |
+| 3        | **Low pressure**        | Ember never shows overdue counters, streaks or repeated warnings. A long-running timer triggers at most one reminder.                                                               |
+| 4        | **Reliability of data** | A crash, restart or sleep never loses the running entry. A task cut short ends at the last moment Ember was running, and a notification offers to add the time away or start again. |
+| 5        | **Modifiability**       | Users can change hotkeys, reminder timing and other behavior from settings. Every setting has a default, so nothing needs to be changed to use Ember.                               |
 
 ## Stakeholders
 
@@ -69,15 +69,15 @@ At the beginning of the project various constraints had to be respected within t
 
 ## Organizational Constraints
 
-| Constraint                                                                                       | Background and / or motivation                                                                                                     |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Team                                                                                             | Aditya Chaturvedi                                                                                                                  |
-| Version control                                                                                  | Git, hosted on GitHub                                                                                                              |
-| Test tools                                                                                       | `cargo test`                                                                                                                       |
-| Ember is released under the GPL (GPL-3.0)                                                        | The source is open                                                                                                                 |
-| Dependencies must have a license compatible with the GPL                                         | Avoids licensing conflicts. Permissive licenses (MIT, Apache 2.0) are fine, and anything with incompatible terms must not be added |
-| Small scope for a solo project                                                                   | The feature set stays small, and features that add complexity without helping the core flow are deferred                           |
-| User data must be easy to export and delete                                                      | It's the user's data, it stays on their device, and it may include personal information about how they spend their time            |
+| Constraint                                               | Background and / or motivation                                                                                                     |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Team                                                     | Aditya Chaturvedi                                                                                                                  |
+| Version control                                          | Git, hosted on GitHub                                                                                                              |
+| Test tools                                               | `cargo test`                                                                                                                       |
+| Ember is released under the GPL (GPL-3.0)                | The source is open                                                                                                                 |
+| Dependencies must have a license compatible with the GPL | Avoids licensing conflicts. Permissive licenses (MIT, Apache 2.0) are fine, and anything with incompatible terms must not be added |
+| Small scope for a solo project                           | The feature set stays small, and features that add complexity without helping the core flow are deferred                           |
+| User data must be easy to export and delete              | It's the user's data, it stays on their device, and it may include personal information about how they spend their time            |
 
 ## Conventions
 
@@ -121,7 +121,7 @@ All interfaces are local. Platform-specific differences between macOS and Window
 | Global hotkeys        | OS hotkey registration, through a hotkey library     | Behavior differs per OS                                                                                                        |
 | Tray icon and menu    | OS tray / menu-bar API, through a tray library       | Dynamic title text is supported on macOS. Windows shows only the icon and tooltip, so the running timer appears in the tooltip |
 | Notifications         | OS notification service                              | Needs the app to be properly packaged and signed to behave reliably                                                            |
-| Sleep, wake and clock | OS power and time events                             | Used so time while the computer sleeps is not counted                                                                          |
+| Sleep, wake and clock | OS power and time events                             | Used to end the running task when the computer sleeps for more than 2 minutes.                                                 |
 | Storage               | Embedded database file in the user's app-data folder | Single local file, no separate process                                                                                         |
 | Windows and rendering | GPUI on the platform's graphics stack                | Launcher, overview window and any popover                                                                                      |
 
@@ -133,6 +133,6 @@ All interfaces are local. Platform-specific differences between macOS and Window
 | Task names and commands (input)                                      | Launcher window (GPUI)   |
 | Sleep, wake and clock changes (input)                                | OS power and time events |
 | Running timer display (output)                                       | Tray / menu-bar API      |
-| Long-timer reminder (output)                                         | Notification service     |
+| Long-timer, to-do and stopped-task notifications (output)            | Notification service     |
 | Stats, calendar and settings (output)                                | Overview window (GPUI)   |
 | Tasks, time entries and settings (input and output)                  | Embedded database file   |

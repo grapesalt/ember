@@ -133,6 +133,7 @@ Every control and widget lives in `components/`.
 | Context menu | 180 wide, radius 10, choices 34 high. Opens at the click, kept inside the panel. A click outside closes it. |
 | Confirm dialog | 360 wide, radius 14, 24 padding, over a dimming layer. Cancel and one or two answers. Delete answers are `danger`. |
 | Undo bar | `soft` fill, message left, Undo right, over the panel's bottom edge. It does not pass clicks through. |
+| Notice bar | The same fill, a short message such as "Can't reopen it, the next one has changed", and no button. It shows for 4 seconds. When the undo bar shows too, the notice stacks above it. |
 | Month calendar | 7 columns of 30 square days, month arrows, "No date" (to-dos only) and "Today". Days that cannot be picked are dimmed. Today has an `accent` border, the chosen day an `accent` fill. |
 | Clock | 200 face. Outer ring 0 to 11 and inner ring 12 to 23 for hours, fives for minutes. Drag the hand to the hour, release, and it moves to the minutes. Times out of reach are dimmed and not taken. "No time" (to-dos only) and Cancel. |
 | Tray item | 8 `accent` dot plus minutes ("42m"), "Paused", or "Ember" when idle |
@@ -167,7 +168,7 @@ the right.
 | **Stats: History**<br>A month calendar with a bar under each day, and the tasks of the chosen day. | <img src="images/screenshots/history-light.png" width="210"> | <img src="images/screenshots/history-dark.png" width="210"> |
 | **Stats: Week**<br>Hours each day and the top tasks. Tap a bar to see that day. | <img src="images/screenshots/week-light.png" width="210"> | <img src="images/screenshots/week-dark.png" width="210"> |
 | **Stats: Trends**<br>Monthly headline, tasks done, hours tracked, active days, busiest hours and the heatmap. | <img src="images/screenshots/trends-light.png" width="210"> | <img src="images/screenshots/trends-dark.png" width="210"> |
-| **Settings**<br>Shortcut, interface size, theme, behavior, active hours, reminders, export, delete. | <img src="images/screenshots/settings-light.png" width="210"> | <img src="images/screenshots/settings-dark.png" width="210"> |
+| **Settings**<br>Shortcut, interface size, theme, behavior (open at login, pause when asleep), active hours, reminders, export, delete. | <img src="images/screenshots/settings-light.png" width="210"> | <img src="images/screenshots/settings-dark.png" width="210"> |
 | **Context menu**<br>Right click on a to-do. | <img src="images/screenshots/menu-light.png" width="210"> | <img src="images/screenshots/menu-dark.png" width="210"> |
 | **Delete dialog**<br>Asks before every delete. | <img src="images/screenshots/delete-light.png" width="210"> | <img src="images/screenshots/delete-dark.png" width="210"> |
 | **Launcher**<br>Type a task name and press Enter to start its timer. | <img src="images/screenshots/launcher-light.png" width="210"> | <img src="images/screenshots/launcher-dark.png" width="210"> |
@@ -185,6 +186,8 @@ the right.
   ("Start “write report”"). Text with a date, a time or a repeat adds a to-do instead ("Add
   to-do “call mum”"), and the row shows the date, time and repeat it found on its right, so a
   wrong reading is seen before Enter. Enter on a to-do does not start a timer.
+- **Completing:** Tab fills in the selected row, or the first suggestion when the row that
+  starts what is typed is selected. Commands and to-dos complete too.
 - **Stopping the timer:** the button switches to play and the tray shows "Paused". The
   running state is carried by the button and the live clock, with no status label.
 - **Deleting:** every delete asks "are you sure" in a confirm dialog. Deleting a to-do then
@@ -193,6 +196,11 @@ the right.
 - **Editing time:** the end is the next time that clock time comes round after the start,
   like an alarm, so 23:00 to 01:00 is an overnight task. An end equal to the start is an
   error. A to-do cannot be dated in the past, and tracked time cannot be in the future.
+- **Quitting:** quitting from the tray or by logging out or shutting down ends
+  the running task cleanly. A task cut short by a crash, or by a sleep of more than 2
+  minutes, ends at the last moment Ember was running. A notification then asks "Add the
+  time" to the task, or "Start again" from now. A click on it opens Home. A shorter sleep
+  does not end the task.
 - **Closing:** Escape closes a menu or dialog first, then the panel or launcher. When the
   user is done, focus returns to the app they were in.
 - **First run:** the Welcome screen shows once.
