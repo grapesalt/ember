@@ -143,19 +143,30 @@ impl Store {
         self.changed(cx);
     }
 
+    /// When a parsed to-do is due, as in `Wed, Dec 23 17:00`.
+    pub fn parsed_due(parsed: &crate::parser::Parsed) -> Option<String> {
+        let date = parsed.date?;
+        let mut when = crate::format::date(date);
+        if let Some(time) = parsed.time {
+            when = format!("{when} {}", crate::format::time(time));
+        }
+        Some(when)
+    }
+
+    /// How a parsed to-do repeats, as in `Repeats daily`.
+    pub fn parsed_repeat(parsed: &crate::parser::Parsed) -> Option<String> {
+        let kind = parsed.repeat.map_or(TodoKind::Manual, TodoKind::Repeating);
+        super::lists::repeats(kind)
+    }
+
     /// When a parsed to-do is due and how it repeats, as in `Wed, Dec 23 17:00
     /// · Repeats daily`.
     pub fn describe(parsed: &crate::parser::Parsed) -> String {
-        let mut parts = Vec::new();
-        if let Some(date) = parsed.date {
-            let mut when = crate::format::date(date);
-            if let Some(time) = parsed.time {
-                when = format!("{when} {}", crate::format::time(time));
-            }
-            parts.push(when);
-        }
-        let kind = parsed.repeat.map_or(TodoKind::Manual, TodoKind::Repeating);
-        parts.extend(super::lists::repeats(kind));
+        let parts: Vec<String> =
+            [Self::parsed_due(parsed), Self::parsed_repeat(parsed)]
+                .into_iter()
+                .flatten()
+                .collect();
         parts.join(" · ")
     }
 

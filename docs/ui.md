@@ -70,7 +70,7 @@ the app, so it works offline.
 | Style | Family | Size |
 |---|---|---|
 | Timer | Serif | 44 |
-| Welcome title | Serif | 28 |
+| Welcome title | Serif | 24 |
 | Week total | Serif | 26 |
 | Trends numbers | Serif | 21 |
 | Stats empty-state title | Serif | 18 |
@@ -174,7 +174,11 @@ the right.
 | **Launcher**<br>Type a task name and press Enter to start its timer. | <img src="images/screenshots/launcher-light.png" width="210"> | <img src="images/screenshots/launcher-dark.png" width="210"> |
 | **Launcher, to-do**<br>A date, time or repeat adds a to-do, and the row shows what it found. | <img src="images/screenshots/launcher-todo-light.png" width="210"> | <img src="images/screenshots/launcher-todo-dark.png" width="210"> |
 | **Commands**<br>`/` lists the commands. | <img src="images/screenshots/commands-light.png" width="210"> | <img src="images/screenshots/commands-dark.png" width="210"> |
-| **Welcome**<br>First run, with the Ember mark, a serif title and two short tips. | <img src="images/screenshots/welcome-light.png" width="210"> | <img src="images/screenshots/welcome-dark.png" width="210"> |
+| **Welcome 1: Hello**<br>First run. The Ember mark, what Ember does, and Get started. | <img src="images/screenshots/welcome-light.png" width="210"> | <img src="images/screenshots/welcome-dark.png" width="210"> |
+| **Welcome 2: Shortcut**<br>The launcher shortcut and a picture of the launcher. Clicking the shortcut records a new one. | <img src="images/screenshots/welcome-shortcut-light.png" width="210"> | <img src="images/screenshots/welcome-shortcut-dark.png" width="210"> |
+| **Welcome 3: Plain words**<br>A box to try plain words in. The card shows how Ember reads what is typed, and the examples fill the box. | <img src="images/screenshots/welcome-words-light.png" width="210"> | <img src="images/screenshots/welcome-words-dark.png" width="210"> |
+| **Welcome 4: Make it yours**<br>Theme, notifications, open at login and pause when asleep. | <img src="images/screenshots/welcome-yours-light.png" width="210"> | <img src="images/screenshots/welcome-yours-dark.png" width="210"> |
+| **Welcome 5: All set**<br>What was chosen, and Start tracking. Skip setup leaves from any step after the first. | <img src="images/screenshots/welcome-set-light.png" width="210"> | <img src="images/screenshots/welcome-set-dark.png" width="210"> |
 | **Empty Home**<br>Nothing planned. | <img src="images/screenshots/empty-today-light.png" width="210"> | <img src="images/screenshots/empty-today-dark.png" width="210"> |
 | **Empty Stats**<br>No hours yet. | <img src="images/screenshots/empty-stats-light.png" width="210"> | <img src="images/screenshots/empty-stats-dark.png" width="210"> |
 
@@ -203,7 +207,7 @@ the right.
   does not end the task.
 - **Closing:** Escape closes a menu or dialog first, then the panel or launcher. When the
   user is done, focus returns to the app they were in.
-- **First run:** the Welcome screen shows once.
+- **First run:** the Welcome steps show once. Start tracking and Skip setup end them. Until then the launcher shortcut does nothing.
 - **Trends headline:** always encouraging ("December is going well", "November was a good month").
 - **Trends numbers:** tasks done, hours tracked, active days. No streak count, on purpose.
 

@@ -114,6 +114,11 @@ impl Windows {
 
     /// Opens the launcher in the upper middle of the screen, or closes it.
     pub fn toggle_launcher(&self, cx: &mut App) {
+        // The shortcut does nothing until the first run is over, or it would
+        // close the steps.
+        if !self.store.read(cx).welcomed() {
+            return;
+        }
         let was_open = is_open::<Launcher>(cx);
         Self::close_all(cx);
         if was_open {
@@ -127,6 +132,9 @@ impl Windows {
     /// Opens the launcher with its top left corner at `origin`.
     pub fn open_launcher(&self, cx: &mut App, origin: Point<Pixels>) {
         let store = self.store.clone();
+        if !store.read(cx).welcomed() {
+            return;
+        }
         let height = launcher::opening_height(store.read(cx));
         let bounds =
             Bounds::new(origin, size(px(launcher::width()), px(height)));

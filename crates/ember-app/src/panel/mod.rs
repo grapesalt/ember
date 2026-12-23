@@ -106,15 +106,17 @@ pub struct Panel {
     /// The box the running task's name is being typed in.
     pub renaming: Option<Entity<TextInput>>,
     pub focus: gpui::FocusHandle,
-    /// Whether the first-run screen is showing.
-    pub welcome: bool,
+    /// The first-run step showing, if the first run is not over.
+    pub welcome: Option<usize>,
+    /// The box the first run lets the user try plain words in.
+    pub welcome_input: Option<Entity<TextInput>>,
 }
 
 impl Panel {
     pub fn on(store: Entity<Store>, tab: Tab, cx: &mut Context<Self>) -> Self {
         cx.observe(&store, |_, _, cx| cx.notify()).detach();
         let today = store.read(cx).today();
-        let welcome = !store.read(cx).welcomed();
+        let welcome = (!store.read(cx).welcomed()).then_some(0);
         Self {
             day: today,
             month: today.first_of_month(),
@@ -138,7 +140,15 @@ impl Panel {
             editing: None,
             form: None,
             welcome,
+            welcome_input: None,
         }
+    }
+
+    /// Ends the first run, whichever way the user leaves it.
+    pub fn finish_welcome(&mut self, cx: &mut Context<Self>) {
+        self.welcome = None;
+        self.store.update(cx, |store, _| store.finish_welcome());
+        cx.notify();
     }
 
     pub fn theme(&self, window: &Window, cx: &gpui::App) -> Theme {
@@ -255,8 +265,8 @@ impl Render for Panel {
             .border_color(theme.line)
             .overflow_hidden()
             .map(|panel| {
-                if self.welcome {
-                    panel.child(welcome::view(theme, cx))
+                if let Some(step) = self.welcome {
+                    panel.child(welcome::view(theme, step, self, store, cx))
                 } else {
                     panel
                         .child(self.tabs(theme, cx))
