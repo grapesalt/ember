@@ -37,7 +37,7 @@ pub fn commands_height() -> f32 {
     length(378.)
 }
 
-actions!(launcher, [Close, Next, Previous, Confirm]);
+actions!(launcher, [Close, Next, Previous, Confirm, Complete]);
 
 /// The launcher's keys.
 pub fn bind_keys(cx: &mut App) {
@@ -48,6 +48,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-n", Next, Some("Launcher")),
         KeyBinding::new("ctrl-p", Previous, Some("Launcher")),
         KeyBinding::new("enter", Confirm, Some("Launcher")),
+        KeyBinding::new("tab", Complete, Some("Launcher")),
     ]);
 }
 
@@ -204,6 +205,36 @@ impl Launcher {
         self.selected = 0;
         self.resize(window, cx);
         cx.notify();
+    }
+
+    /// Fills in the selected row, or the first suggestion when the row that
+    /// starts what is typed is selected.
+    fn complete(&mut self, cx: &mut Context<Self>) {
+        let row = match self.rows.get(self.selected) {
+            Some(Row::Start) | None => {
+                self.rows.iter().find(|row| !matches!(row, Row::Start))
+            }
+            row => row,
+        };
+        let text = match row {
+            Some(Row::Task(suggestion)) => suggestion.title.clone(),
+            Some(Row::Command(at)) => {
+                let command = COMMANDS[*at].0;
+                match command {
+                    "/todo" | "/complete" | "/edit" => format!("{command} "),
+                    _ => command.to_owned(),
+                }
+            }
+            Some(Row::Todo(pick, suggestion)) => {
+                let command = match pick {
+                    Pick::Complete => "/complete",
+                    Pick::Edit => "/edit",
+                };
+                format!("{command} {}", suggestion.title)
+            }
+            _ => return,
+        };
+        self.input.update(cx, |input, cx| input.set_text(&text, cx));
     }
 
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -549,6 +580,9 @@ impl Render for Launcher {
                 this.selected = this.selected.saturating_sub(1);
                 this.scroll.scroll_to_item(this.selected);
                 cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &Complete, _, cx| {
+                this.complete(cx);
             }))
             .on_action(cx.listener(|this, _: &Confirm, window, cx| {
                 this.confirm(window, cx);
