@@ -10,7 +10,7 @@ impl Store {
     /// Deletes every to-do, task and setting, and goes back to the defaults.
     pub fn delete_all(&mut self, cx: &mut Context<Self>) {
         self.attempt(self.core.delete_all_data(), cx);
-        self.pause_when_asleep = true;
+        self.pause_when_asleep = false;
         self.move_missed = true;
         self.notifications = true;
         self.resume_last = false;
@@ -18,7 +18,6 @@ impl Store {
         self.settings_error = None;
         self.theme = ThemeMode::System;
         crate::scale::set(1.);
-        self.interrupted = None;
         self.pending_delete = None;
         self.note = None;
         if let Some(text) = HotkeyId::Launcher.default_hotkey()

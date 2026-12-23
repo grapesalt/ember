@@ -18,6 +18,9 @@ pub(super) enum Watch {
     Task(Uuid),
     /// An unfinished to-do, as long as it is due when it was announced.
     Todo(Uuid, Option<Date>, Option<Time>),
+    /// A task that was cut short, as long as nothing is running. Once
+    /// something is, it cannot be reopened.
+    Stopped,
 }
 
 fn action(id: &'static str, label: &'static str) -> SystemNotificationAction {
@@ -64,6 +67,16 @@ pub fn respond(
             }),
             _ => Windows::get(cx).edit_todo(cx, id),
         }
+    } else if let Some(id) = id_after("stopped-") {
+        match action {
+            Some("count") => {
+                store.update(cx, |store, cx| store.count_interrupted(id, cx))
+            }
+            Some("continue") => {
+                store.update(cx, |store, cx| store.continue_interrupted(id, cx))
+            }
+            _ => Windows::get(cx).show_panel(cx, Tab::Today),
+        }
     } else if let Some(id) = id_after("deferred-") {
         Windows::get(cx).edit_todo(cx, id);
     } else {
@@ -97,6 +110,7 @@ impl Store {
                 Watch::Task(id) => {
                     self.running.as_ref().is_none_or(|task| task.task_id != *id)
                 }
+                Watch::Stopped => self.running.is_some(),
                 Watch::Todo(id, date, time) => {
                     !self.todo(*id).is_some_and(|todo| {
                         todo.completed_at.is_none()
@@ -139,6 +153,19 @@ impl Store {
                 vec![action("done", "Done"), action("push", "Push back")],
                 Some(Watch::Todo(todo.todo_id, todo.due_date, todo.due_time)),
             ),
+            Notification::Interrupted { task } => {
+                let (title, body) = format::stopped(&task, self.now);
+                (
+                    format!("stopped-{}", task.task_id),
+                    title,
+                    body,
+                    vec![
+                        action("count", "Add the time"),
+                        action("continue", "Start again"),
+                    ],
+                    Some(Watch::Stopped),
+                )
+            }
             Notification::TodosDeferred { todos } => {
                 let titles: Vec<_> =
                     todos.iter().map(|todo| todo.todo_title.as_str()).collect();

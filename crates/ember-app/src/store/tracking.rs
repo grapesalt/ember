@@ -30,7 +30,6 @@ impl Store {
         if since(self.last_beat) >= HEARTBEAT {
             self.last_beat = self.now;
             log(self.core.heartbeat());
-            self.take_interrupted();
             reload = true;
         }
         if self.move_missed && since(self.last_defer) >= DEFER_EVERY {
@@ -62,19 +61,11 @@ impl Store {
         if !self.pause_when_asleep {
             log(self.core.wake());
         }
-        self.take_interrupted();
         if self.move_missed {
             log(self.core.defer());
         }
         self.last_beat = Timestamp::now();
         self.changed(cx);
-    }
-
-    /// Picks up a task the core says was cut short, to ask what to do with it.
-    pub(super) fn take_interrupted(&mut self) {
-        if let Some(task) = self.core.interrupted() {
-            self.interrupted = Some(task);
-        }
     }
 
     /// Ends what is running because Ember is closing. The next start finds
@@ -84,27 +75,17 @@ impl Store {
         log(self.core.close());
     }
 
-    /// Leaves the task cut short as it is, ended where Ember last heard from it.
-    pub fn leave_interrupted(&mut self, cx: &mut Context<Self>) {
-        self.interrupted = None;
-        cx.notify();
-    }
-
-    /// Starts the task cut short again, from now. The time Ember was closed
-    /// is not counted.
-    pub fn continue_interrupted(&mut self, cx: &mut Context<Self>) {
-        if let Some(task) = self.interrupted.take() {
-            self.attempt(self.core.resume_task(task.task_id), cx);
-        }
+    /// Starts a task that was cut short again, from now. The time it was
+    /// stopped is not counted.
+    pub fn continue_interrupted(&mut self, id: Uuid, cx: &mut Context<Self>) {
+        self.attempt(self.core.resume_task(id), cx);
         self.changed(cx);
     }
 
-    /// Keeps the task cut short running with its original start, so the time
-    /// Ember was closed counts toward it.
-    pub fn count_interrupted(&mut self, cx: &mut Context<Self>) {
-        if let Some(task) = self.interrupted.take() {
-            self.attempt(self.core.reopen_task(task.task_id), cx);
-        }
+    /// Keeps a task that was cut short running with its original start, so the
+    /// time since counts toward it.
+    pub fn count_interrupted(&mut self, id: Uuid, cx: &mut Context<Self>) {
+        self.attempt(self.core.reopen_task(id), cx);
         self.changed(cx);
     }
 

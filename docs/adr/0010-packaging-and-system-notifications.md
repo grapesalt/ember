@@ -25,12 +25,13 @@ GPUI has system notifications of its own, so no extra crate is needed to show th
 
 **The store shows what the core sends.** `Store` takes the receiver from `Core::notifications()` when it is made. Each tick, `show_alerts` empties it and calls GPUI's `show_system_notification`. With the Notifications switch in Settings off, what arrives is dropped. The core has counted it as sent, so it does not come back when the switch is turned on.
 
-**The tag says what a notification is about.** It is `task-<id>`, `todo-<id>`, or `deferred-<id>` for one moved to-do, and `deferred` for several. The same task or to-do uses the same tag, so a new notification replaces the old one.
+**The tag says what a notification is about.** It is `task-<id>`, `todo-<id>`, `stopped-<id>`, or `deferred-<id>` for one moved to-do, and `deferred` for several. The same task or to-do uses the same tag, so a new notification replaces the old one.
 
 | Notification | Buttons | Clicking it |
 |---|---|---|
 | Long timer | Stop | Opens the panel on Home |
 | To-do due | Done, Push back | Opens the to-do's edit form |
+| Stopped task | Add the time, Start again | Opens the panel on Home |
 | To-dos deferred | none | One to-do: its edit form. Several: the panel on Home |
 
 - A button acts only if it is still true. Stop stops the task only if it is still running, and Done and Push back act only on a to-do that is not finished. An old notification cannot stop a newer task or reopen a finished to-do.

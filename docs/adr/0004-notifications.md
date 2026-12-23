@@ -12,13 +12,14 @@ Showing a notification is the application's job, since it depends on the platfor
 
 **The core sends notifications to the application, which does not poll for them.** `Core::notifications()` returns a channel receiver, and the application shows whatever arrives. The core checks what is due on every heartbeat and sends it, so nothing extra needs scheduling. A channel, not a callback, so that the application's handler can never re-enter the core in the middle of one of its transactions.
 
-**There are three kinds**, in `Notification`:
+**There are four kinds**, in `Notification`:
 
 | Kind | When it is sent | Once per |
 | --- | --- | --- |
 | `LongTimer { task }` | The running task has run longer than `reminder_after` (4 hours by default) | Task |
 | `TodoDue { todo }` | A to-do's due time is less than `remind_before` away (5 minutes by default), and no task for it is running | Due date and time the user chose |
 | `TodosDeferred { todos }` | Deferral moved to-dos, all together in one notification | To-do, and due date and time the user chose |
+| `Interrupted { task }` | A task was cut short by a crash, a sleep of more than 2 minutes or missed heartbeats, see [12](0012-no-away-time.md) | Event. It is not remembered, and it is sent at any hour |
 
 - To-dos with only a date are not announced as due, as they have no time. Missed ones are covered by the deferred notification.
 - The reminder comes before the due time, never after. Once the time has passed, the deferral takes over, so the user is not told about a missed to-do twice.

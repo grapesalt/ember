@@ -14,14 +14,7 @@ Until now the core did not tell these apart. The next `Core::open` found the run
 
 **An unclean exit is recovered, not continued.** If `Core::open` finds a running task, the last exit was not clean. It ends the task at the last heartbeat, and does not start a new one. A task suspended for sleep when the application stopped is treated the same way. The time since is not saved as away time, since it was Ember that was closed, not the person.
 
-**The application is told, once.** `Core::recovered()` returns that task, as it was left, the first time it is called after `open`, and `None` after that. The panel then shows a card in place of the timer: "Ember was closed. ‘X’ was running, and ended at 14:32. Continue it?", with three choices:
-
-| Choice | What it does |
-|---|---|
-| Leave it | Keeps the task as it was. The default, as the first button. |
-| Continue | Starts a new task with the same title and to-do, from now. |
-| Count until now | Keeps the task running with its original start, so the closed time counts toward it. |
-
+**The application is told, once.** The task is announced with a notification, as it was left, and the user chooses what to do with it. See [12](0012-no-away-time.md) for the choices.
 
 ## Alternatives considered
 
@@ -33,6 +26,6 @@ Until now the core did not tell these apart. The next `Core::open` found the run
 ## Consequences
 
 - A crash loses nothing: the task and its time up to the last heartbeat are kept, and the user decides about the rest. The time is at most the heartbeat interval short, 30 seconds.
-- The prompt is shown in the panel, so nothing is shown if the panel is not opened. The timer is replaced by the card until the user answers.
+- The user can miss the notification. Ignoring it leaves the task ended where Ember last heard from it.
 - `Core::open` no longer continues anything. The `suspend` and `wake` pair still does, for sleep.
 - The quit handler has a limited time to finish. It only ends a task, which is quick.

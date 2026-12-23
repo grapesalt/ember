@@ -35,6 +35,14 @@ pub enum Notification {
         /// The to-dos, at their new times.
         todos: Vec<Todo>,
     },
+    /// A task was cut short: the application did not close cleanly, the
+    /// computer slept, or heartbeats stopped. It stays ended where it was left.
+    /// The user can start it again with [`Core::resume_task`], or keep its
+    /// start and count the time since with [`Core::reopen_task`].
+    Interrupted {
+        /// The task, as it was left.
+        task: Task,
+    },
 }
 
 /// A notification that is due, and the records that stop it being sent again.
@@ -63,11 +71,38 @@ impl Core {
     ///   and time the user chose, all together, and needs `notify_deferred`.
     ///
     /// Changing a to-do's due date or time makes it eligible again.
+    ///
+    /// A task that was cut short is announced as soon as it happens, at any
+    /// hour, or when there is a receiver if it happened before. It is announced
+    /// once, and is not remembered across restarts.
     pub fn notifications(&self) -> Receiver<Notification> {
         let (sender, receiver) = mpsc::channel();
         *self.notifier.lock().unwrap_or_else(PoisonError::into_inner) =
             Some(sender);
+        self.announce_interrupted();
         receiver
+    }
+
+    /// Announces the task that was cut short, if there is one and someone is
+    /// listening.
+    pub(crate) fn announce_interrupted(&self) {
+        let Some(sender) = self
+            .notifier
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+        else {
+            return;
+        };
+        let task = self
+            .interrupted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(task) = task {
+            // A receiver that is gone has not seen it, and nothing is kept.
+            let _ = sender.send(Notification::Interrupted { task });
+        }
     }
 
     /// Sends the notifications that are due.

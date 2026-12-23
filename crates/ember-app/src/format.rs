@@ -1,6 +1,6 @@
 //! Times and durations as the screens write them.
 
-use ember_core::{Date, Time, TimeZone, Timestamp};
+use ember_core::{Date, Task, Time, TimeZone, Timestamp};
 
 /// A running time, as in `00:42:31`.
 pub fn clock(seconds: i64) -> String {
@@ -31,6 +31,30 @@ pub fn time(time: Time) -> String {
 /// The time of day of an instant, in the user's zone.
 pub fn time_of(instant: Timestamp, zone: &TimeZone) -> String {
     time(zone.to_datetime(instant).time())
+}
+
+/// What to tell the user about a task that was cut short, as a title and a
+/// question. The panel and the notification say the same.
+pub fn stopped(task: &Task, now: Timestamp) -> (String, String) {
+    let Some(end) = task.end_time else {
+        return (task.task_title.clone(), String::new());
+    };
+    let away = now.duration_since(end).as_secs();
+    let away = if away < 60 {
+        "less than a minute".to_owned()
+    } else {
+        duration(away)
+    };
+    (
+        format!(
+            "“{}” stopped at {}",
+            task.task_title,
+            time_of(end, &TimeZone::system())
+        ),
+        format!(
+            "You were away for {away}. Add that time to it, or start again from now?"
+        ),
+    )
 }
 
 /// A date as the edit form writes it: `Sat, Dec 19`.

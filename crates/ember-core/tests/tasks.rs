@@ -2,19 +2,20 @@
 
 mod common;
 
-use common::{Fixture, at, spans};
+use common::{Fixture, at, interrupted, spans};
 use ember_core::{Error, Priority, Task, TaskKind, TodoKind, Uuid};
 
 /// A task A from 0 to 1 minutes, a gap from 1 to 11, and a running task B from
 /// 11, with the clock at 12.
 fn with_gap() -> (Fixture, Task) {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     let a = fixture.core.create_task("A", None).unwrap();
     fixture.advance(1);
     fixture.core.heartbeat().unwrap();
     fixture.advance(10);
     fixture.core.heartbeat().unwrap();
-    fixture.core.interrupted().expect("task was cut short");
+    interrupted(&notifications).expect("task was cut short");
     fixture.core.create_task("B", None).unwrap();
     fixture.advance(1);
     let a = fixture.core.task(a.task_id).unwrap().unwrap();

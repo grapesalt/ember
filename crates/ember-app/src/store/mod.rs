@@ -42,9 +42,6 @@ pub struct Store {
     pub last: Option<Task>,
     todos: Vec<Todo>,
     today_tasks: Vec<Task>,
-    /// A task that was cut short, because Ember did not close cleanly or the
-    /// computer slept, waiting for the user to say what to do about it.
-    pub interrupted: Option<Task>,
     pub pending_delete: Option<PendingDelete>,
     /// A message shown for a few seconds.
     pub notice: Option<Notice>,
@@ -113,10 +110,9 @@ impl Store {
             last: None,
             todos: Vec::new(),
             today_tasks: Vec::new(),
-            interrupted: None,
             pending_delete: None,
             notice: None,
-            pause_when_asleep: flag("pause_when_asleep", true),
+            pause_when_asleep: flag("pause_when_asleep", false),
             move_missed: flag("move_missed", true),
             notifications: flag("notifications", true),
             open_at_login: login_item(),
@@ -143,7 +139,6 @@ impl Store {
             core,
             tray,
         };
-        store.take_interrupted();
         if store.move_missed {
             log(store.core.defer());
         }

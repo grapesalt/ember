@@ -25,8 +25,8 @@ pub struct Core {
     pub(crate) db: Db,
     clock: Box<dyn Clock>,
     pub(crate) notifier: Mutex<Option<Sender<Notification>>>,
-    /// The task that was cut short, until [`Core::interrupted`] hands it over.
-    interrupted: Mutex<Option<Task>>,
+    /// The task that was cut short, until [`Notification::Interrupted`] announces it.
+    pub(crate) interrupted: Mutex<Option<Task>>,
     /// Held until the core is dropped. Declared last, so the database closes
     /// before the lock is released.
     _lock: Option<File>,
@@ -43,7 +43,8 @@ impl Core {
     /// it crashed or was killed, is ended at the last heartbeat. It is not
     /// continued, and the time since is not recorded as away: the application
     /// was closed, not the person. A task suspended for sleep is treated the
-    /// same. [`Core::interrupted`] returns it, so the user can decide what to do.
+    /// same. It is announced with [`Notification::Interrupted`], so the user can decide
+    /// what to do.
     pub fn open(
         path: impl AsRef<Path>,
         clock: impl Clock + 'static,
@@ -91,31 +92,16 @@ impl Core {
         self.stop_task()
     }
 
-    /// The task that was cut short, as it was left: ended at the last heartbeat,
-    /// or when the computer went to sleep. It is returned once.
-    ///
-    /// A task is cut short when the application did not close cleanly, when
-    /// the computer slept, and when heartbeats stopped for longer than 2
-    /// minutes. Nothing continues it. Whoever asks decides: leave it ended,
-    /// start it again with [`Core::resume_task`], or keep its start and count
-    /// the time since with [`Core::reopen_task`]. Check after
-    /// [`Core::open`], [`Core::heartbeat`] and [`Core::wake`].
-    pub fn interrupted(&self) -> Option<Task> {
-        self.interrupted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-    }
-
     /// Records that the application is alive.
     ///
     /// If heartbeats were missed, the running task is ended at the last one and
-    /// handed over by [`Core::interrupted`].
+    /// announced by [`Notification::Interrupted`].
     ///
     /// It also sends the notifications that have become due, to whoever called
     /// [`Core::notifications`].
     pub fn heartbeat(&self) -> Result<()> {
         self.db.transaction(|| self.beat())?;
+        self.announce_interrupted();
         self.send_notifications()
     }
 
@@ -134,10 +120,10 @@ impl Core {
     ///
     /// A sleep of up to 2 minutes is not a break: the suspended task runs
     /// again, the same task, and the time asleep counts. After a longer sleep
-    /// the task stays ended where it was, and [`Core::interrupted`] hands it
-    /// over. Without [`Core::suspend`], sleep is only detected when more than 2
-    /// minutes have passed since the last heartbeat, and the task ends at that
-    /// heartbeat.
+    /// the task stays ended where it was, and [`Notification::Interrupted`]
+    /// announces it. Without [`Core::suspend`], sleep is only detected when
+    /// more than 2 minutes have passed since the last heartbeat, and the task
+    /// ends at that heartbeat.
     pub fn wake(&self) -> Result<()> {
         self.db.transaction(|| {
             let Some(task) = self.suspended()? else {
@@ -158,7 +144,9 @@ impl Core {
                 }
                 Err(error) => Err(error),
             }
-        })
+        })?;
+        self.announce_interrupted();
+        Ok(())
     }
 
     /// The current time, at the precision that is stored.
@@ -205,7 +193,7 @@ impl Core {
         self.db.task(id)
     }
 
-    /// Keeps a task that was cut short for [`Core::interrupted`].
+    /// Keeps a task that was cut short, to announce it.
     fn hand_over(&self, task: Task) -> Result<()> {
         *self
             .interrupted

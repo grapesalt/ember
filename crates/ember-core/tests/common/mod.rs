@@ -100,3 +100,15 @@ pub fn spans(core: &Core, kind: TaskKind) -> Vec<(i64, i64)> {
     spans.sort_unstable();
     spans
 }
+
+/// The task of the first "cut short" notification that has arrived, if any.
+pub fn interrupted(
+    notifications: &std::sync::mpsc::Receiver<ember_core::Notification>,
+) -> Option<ember_core::Task> {
+    notifications
+        .try_iter()
+        .find_map(|notification| match notification {
+            ember_core::Notification::Interrupted { task } => Some(task),
+            _ => None,
+        })
+}

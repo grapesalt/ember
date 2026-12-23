@@ -2,17 +2,18 @@
 
 mod common;
 
-use common::{Fixture, TestClock, at, spans};
+use common::{Fixture, TestClock, at, interrupted, spans};
 use ember_core::{Core, Error, TaskKind};
 use rusqlite::Connection;
 
 #[test]
 fn a_heartbeat_within_the_timeout_changes_nothing() {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     let task = fixture.core.create_task("A", None).unwrap();
     fixture.advance(1);
     fixture.core.heartbeat().unwrap();
-    assert!(fixture.core.interrupted().is_none());
+    assert!(interrupted(&notifications).is_none());
     let running = fixture.core.running_task().unwrap().unwrap();
     assert_eq!(running.task_id, task.task_id);
 }
@@ -30,15 +31,16 @@ fn a_crash_ends_the_task_at_the_last_heartbeat_and_does_not_continue_it() {
     drop(core);
 
     let core = Core::open(&path, clock.clone()).unwrap();
+    let notifications = core.notifications();
     assert!(core.running_task().unwrap().is_none());
-    let interrupted = core.interrupted().expect("the task is handed over");
-    assert_eq!(interrupted.task_title, "A");
-    assert_eq!(interrupted.end_time, Some(at(1)));
+    let task = interrupted(&notifications).expect("the task is announced");
+    assert_eq!(task.task_title, "A");
+    assert_eq!(task.end_time, Some(at(1)));
     assert_eq!(spans(&core, TaskKind::Tracked), [(0, 1)]);
 }
 
 #[test]
-fn a_interrupted_task_is_handed_over_once() {
+fn an_interrupted_task_is_announced_once() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("ember.db");
     let clock = TestClock::new();
@@ -47,8 +49,10 @@ fn a_interrupted_task_is_handed_over_once() {
     drop(core);
 
     let core = Core::open(&path, clock.clone()).unwrap();
-    assert!(core.interrupted().is_some());
-    assert!(core.interrupted().is_none());
+    let notifications = core.notifications();
+    assert!(interrupted(&notifications).is_some());
+    let again = core.notifications();
+    assert!(interrupted(&again).is_none());
 }
 
 #[test]
@@ -68,8 +72,9 @@ fn closing_ends_the_task_so_nothing_is_interrupted() {
 
     clock.advance(600);
     let core = Core::open(&path, clock.clone()).unwrap();
+    let notifications = core.notifications();
     assert!(core.running_task().unwrap().is_none());
-    assert!(core.interrupted().is_none());
+    assert!(interrupted(&notifications).is_none());
     assert_eq!(spans(&core, TaskKind::Tracked), [(0, 5)]);
 }
 
@@ -95,13 +100,15 @@ fn a_task_suspended_for_sleep_is_interrupted_not_continued() {
 
     clock.advance(60);
     let core = Core::open(&path, clock.clone()).unwrap();
+    let notifications = core.notifications();
     assert!(core.running_task().unwrap().is_none());
-    assert_eq!(core.interrupted().unwrap().end_time, Some(at(5)));
+    assert_eq!(interrupted(&notifications).unwrap().end_time, Some(at(5)));
 }
 
 #[test]
 fn sleep_ends_the_task_and_does_not_continue_it() {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     fixture.core.create_task("A", None).unwrap();
     for _ in 0..5 {
         fixture.advance(1);
@@ -112,7 +119,7 @@ fn sleep_ends_the_task_and_does_not_continue_it() {
     fixture.advance(60);
     fixture.core.wake().unwrap();
     assert!(fixture.core.running_task().unwrap().is_none());
-    let left = fixture.core.interrupted().expect("the task is handed over");
+    let left = interrupted(&notifications).expect("the task is announced");
     assert_eq!(left.end_time, Some(at(5)));
     assert_eq!(spans(&fixture.core, TaskKind::Tracked), [(0, 5)]);
 }
@@ -120,6 +127,7 @@ fn sleep_ends_the_task_and_does_not_continue_it() {
 #[test]
 fn a_short_sleep_does_not_interrupt_the_task() {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     let task = fixture.core.create_task("A", None).unwrap();
     fixture.advance(1);
     fixture.core.heartbeat().unwrap();
@@ -129,25 +137,27 @@ fn a_short_sleep_does_not_interrupt_the_task() {
     let running = fixture.core.running_task().unwrap().expect("still running");
     assert_eq!(running.task_id, task.task_id);
     assert_eq!(running.start_time, task.start_time);
-    assert!(fixture.core.interrupted().is_none());
+    assert!(interrupted(&notifications).is_none());
 }
 
 #[test]
 fn missed_heartbeats_end_the_task_at_the_last_one() {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     fixture.core.create_task("A", None).unwrap();
     fixture.advance(1);
     fixture.core.heartbeat().unwrap();
     fixture.advance(50);
     fixture.core.heartbeat().unwrap();
     assert!(fixture.core.running_task().unwrap().is_none());
-    let left = fixture.core.interrupted().expect("the task is handed over");
+    let left = interrupted(&notifications).expect("the task is announced");
     assert_eq!(left.end_time, Some(at(1)));
 }
 
 #[test]
 fn stopping_before_wake_cancels_the_continuation() {
     let fixture = Fixture::new();
+    let notifications = fixture.core.notifications();
     fixture.core.create_task("A", None).unwrap();
     fixture.advance(5);
     fixture.core.suspend().unwrap();
@@ -155,7 +165,7 @@ fn stopping_before_wake_cancels_the_continuation() {
     fixture.advance(60);
     fixture.core.wake().unwrap();
     assert!(fixture.core.running_task().unwrap().is_none());
-    assert!(fixture.core.interrupted().is_none());
+    assert!(interrupted(&notifications).is_none());
 }
 
 #[test]
@@ -214,22 +224,26 @@ fn a_newer_database_is_refused() {
 }
 
 #[test]
-fn a_interrupted_task_can_be_reopened_with_its_start() {
+fn an_interrupted_task_can_be_reopened_with_its_start() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("ember.db");
     let clock = TestClock::new();
     let core = Core::open(&path, clock.clone()).unwrap();
-    let task = core.create_task("A", None).unwrap();
+    let started = core.create_task("A", None).unwrap();
     clock.advance(1);
     core.heartbeat().unwrap();
     clock.advance(10);
     drop(core);
 
     let core = Core::open(&path, clock.clone()).unwrap();
-    let interrupted = core.interrupted().unwrap();
-    let reopened = core.reopen_task(interrupted.task_id).unwrap();
-    assert_eq!(reopened.task_id, task.task_id);
-    assert_eq!(reopened.start_time, task.start_time);
+    let notifications = core.notifications();
+    let left = interrupted(&notifications).unwrap();
+    let reopened = core.reopen_task(left.task_id).unwrap();
+    assert_eq!(reopened.task_id, started.task_id);
+    assert_eq!(reopened.start_time, started.start_time);
     assert_eq!(reopened.end_time, None);
-    assert_eq!(core.running_task().unwrap().unwrap().task_id, task.task_id);
+    assert_eq!(
+        core.running_task().unwrap().unwrap().task_id,
+        started.task_id
+    );
 }

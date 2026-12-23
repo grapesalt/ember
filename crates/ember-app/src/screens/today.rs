@@ -2,9 +2,7 @@
 
 use gpui::{Context, IntoElement, div, prelude::*};
 
-use crate::components::{
-    self, Kind, RightClick, TodoRow, button, heading, todo_row,
-};
+use crate::components::{self, RightClick, TodoRow, heading, todo_row};
 use crate::format;
 use crate::panel::{Panel, Target};
 use crate::scale::px;
@@ -30,12 +28,7 @@ pub fn view(
         .min_h_0()
         .flex()
         .flex_col()
-        .when_some(store.interrupted.as_ref(), |view, task| {
-            view.child(interrupted(theme, task, cx))
-        })
-        .when(store.interrupted.is_none(), |view| {
-            view.child(timer(theme, panel, store, cx))
-        })
+        .child(timer(theme, panel, store, cx))
         .child(switch(theme, page, &names, cx))
         .child(if page > 0 {
             upcoming(theme, &groups[page - 1].1, cx).into_any_element()
@@ -140,75 +133,6 @@ fn timer(
                 )
             },
         )
-}
-
-/// What to do about a task that was cut short, because Ember did not close
-/// properly or the computer slept.
-fn interrupted(
-    theme: Theme,
-    task: &ember_core::Task,
-    cx: &Context<Panel>,
-) -> impl IntoElement {
-    let zone = ember_core::TimeZone::system();
-    let ended = task
-        .end_time
-        .map_or_else(String::new, |end| format::time_of(end, &zone));
-    div().p(px(12.)).child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .p(px(18.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(theme.accent)
-            .child(heading(14., "You stopped working".to_owned()))
-            .child(div().text_size(px(12.)).text_color(theme.mute).child(
-                format!(
-                    "{} ended at {ended}. Count the time since, or continue it from now?",
-                    task.task_title
-                ),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(10.))
-                    .pt(px(8.))
-                    .child(button(
-                        theme,
-                        "leave",
-                        "Leave it",
-                        Kind::Primary,
-                        Box::new(cx.listener(|panel, _, _, cx| {
-                            panel.store.update(cx, |store, cx| {
-                                store.leave_interrupted(cx)
-                            });
-                        })),
-                    ))
-                    .child(button(
-                        theme,
-                        "continue",
-                        "Continue",
-                        Kind::Secondary,
-                        Box::new(cx.listener(|panel, _, _, cx| {
-                            panel.store.update(cx, |store, cx| {
-                                store.continue_interrupted(cx)
-                            });
-                        })),
-                    ))
-                    .child(button(
-                        theme,
-                        "count",
-                        "Count until now",
-                        Kind::Secondary,
-                        Box::new(cx.listener(|panel, _, _, cx| {
-                            panel.store.update(cx, |store, cx| {
-                                store.count_interrupted(cx)
-                            });
-                        })),
-                    )),
-            ),
-    )
 }
 
 /// The heading of the list, with arrows at the right to move between today
